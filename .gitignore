@@ -1,0 +1,22 @@
+# Secrets & signing material (never commit)
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+key.properties
+
+# Local code-graph cache
+graphify-out/
+
+# Gradle & Flutter ephemeral build caches
+**/.gradle/
+**/windows/flutter/ephemeral/
+**/linux/flutter/ephemeral/
+**/macos/Flutter/ephemeral/
+
+# OS artifacts
+.DS_Store
+Thumbs.db
