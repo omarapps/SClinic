@@ -23,6 +23,7 @@ part 'sync_dao.g.dart';
     Patients,
     Appointments,
     AppointmentReminders,
+    ClinicalAttachments,
     ClinicSettings,
   ],
 )
@@ -31,8 +32,9 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
 
   // --- SyncState ---
   Future<String?> getSyncState(String key) async {
-    final row = await (select(syncState)..where((s) => s.key.equals(key)))
-        .getSingleOrNull();
+    final row = await (select(
+      syncState,
+    )..where((s) => s.key.equals(key))).getSingleOrNull();
     return row?.value;
   }
 
@@ -91,15 +93,16 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
   }
 
   Future<int> countPendingOutbox() async {
-    final rows = await (select(syncQueue)
-          ..where((q) => q.status.equals('pending')))
-        .get();
+    final rows = await (select(
+      syncQueue,
+    )..where((q) => q.status.equals('pending'))).get();
     return rows.length;
   }
 
   Future<int> countFailedOutbox() async {
-    final rows =
-        await (select(syncQueue)..where((q) => q.status.equals('failed'))).get();
+    final rows = await (select(
+      syncQueue,
+    )..where((q) => q.status.equals('failed'))).get();
     return rows.length;
   }
 
@@ -154,14 +157,14 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     String? phone,
     String? colorHex,
   }) async {
-    final existing = await (select(providers)
-          ..where(
-            (p) =>
-                p.remoteId.equals(remoteId) |
-                p.uuid.equals(uuid) |
-                p.code.equals(code),
-          ))
-        .getSingleOrNull();
+    final existing =
+        await (select(providers)..where(
+              (p) =>
+                  p.remoteId.equals(remoteId) |
+                  p.uuid.equals(uuid) |
+                  p.code.equals(code),
+            ))
+            .getSingleOrNull();
 
     if (existing != null) {
       await (update(providers)..where((p) => p.id.equals(existing.id))).write(
@@ -205,14 +208,14 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     String? nameEn,
     String kind = 'dental_chair',
   }) async {
-    final existing = await (select(chairs)
-          ..where(
-            (c) =>
-                c.remoteId.equals(remoteId) |
-                c.uuid.equals(uuid) |
-                c.code.equals(code),
-          ))
-        .getSingleOrNull();
+    final existing =
+        await (select(chairs)..where(
+              (c) =>
+                  c.remoteId.equals(remoteId) |
+                  c.uuid.equals(uuid) |
+                  c.code.equals(code),
+            ))
+            .getSingleOrNull();
 
     if (existing != null) {
       await (update(chairs)..where((c) => c.id.equals(existing.id))).write(
@@ -252,14 +255,14 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     required int defaultFeeMinor,
     bool requiresConsent = false,
   }) async {
-    final existing = await (select(services)
-          ..where(
-            (s) =>
-                s.remoteId.equals(remoteId) |
-                s.uuid.equals(uuid) |
-                s.code.equals(code),
-          ))
-        .getSingleOrNull();
+    final existing =
+        await (select(services)..where(
+              (s) =>
+                  s.remoteId.equals(remoteId) |
+                  s.uuid.equals(uuid) |
+                  s.code.equals(code),
+            ))
+            .getSingleOrNull();
 
     if (existing != null) {
       await (update(services)..where((s) => s.id.equals(existing.id))).write(
@@ -305,17 +308,18 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     required int costPriceMinor,
     required int stockOnHand,
   }) async {
-    final existing = await (select(consumableItems)
-          ..where(
-            (m) =>
-                m.remoteProductId.equals(remoteProductId) |
-                m.barcode.equals(barcode),
-          ))
-        .getSingleOrNull();
+    final existing =
+        await (select(consumableItems)..where(
+              (m) =>
+                  m.remoteProductId.equals(remoteProductId) |
+                  m.barcode.equals(barcode),
+            ))
+            .getSingleOrNull();
 
     if (existing != null) {
-      await (update(consumableItems)..where((m) => m.id.equals(existing.id)))
-          .write(
+      await (update(
+        consumableItems,
+      )..where((m) => m.id.equals(existing.id))).write(
         ConsumableItemsCompanion(
           remoteProductId: Value(remoteProductId),
           sku: Value(sku),
@@ -350,11 +354,11 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     required String code,
     required String name,
   }) async {
-    final existing = await (select(cashboxes)
-          ..where(
-            (c) => c.remoteId.equals(remoteCashboxId) | c.code.equals(code),
-          ))
-        .getSingleOrNull();
+    final existing =
+        await (select(cashboxes)..where(
+              (c) => c.remoteId.equals(remoteCashboxId) | c.code.equals(code),
+            ))
+            .getSingleOrNull();
 
     if (existing != null) {
       await (update(cashboxes)..where((c) => c.id.equals(existing.id))).write(
@@ -407,14 +411,29 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     required String? dispatchId,
     required String? channelId,
   }) async {
-    await (update(appointmentReminders)
-          ..where((r) => r.uuid.equals(reminderUuid)))
-        .write(
+    await (update(
+      appointmentReminders,
+    )..where((r) => r.uuid.equals(reminderUuid))).write(
       AppointmentRemindersCompanion(
         status: const Value('dispatched'),
         dispatchId: Value(dispatchId),
         channelId: Value(channelId),
         sentAt: Value(DateTime.now()),
+        isSynced: const Value(true),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> markAttachmentSynced({
+    required String uuid,
+    required int? remoteId,
+  }) async {
+    await (update(
+      clinicalAttachments,
+    )..where((a) => a.uuid.equals(uuid))).write(
+      ClinicalAttachmentsCompanion(
+        remoteId: remoteId != null ? Value(remoteId) : const Value.absent(),
         isSynced: const Value(true),
         updatedAt: Value(DateTime.now()),
       ),
@@ -490,41 +509,53 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     final now = DateTime.now();
     switch (scope) {
       case 'providers':
-        await (update(providers)..where((p) => p.remoteId.isIn(remoteIds)))
-            .write(ProvidersCompanion(
-          isActive: const Value(false),
-          deletedAt: Value(now),
-          updatedAt: Value(now),
-        ));
+        await (update(
+          providers,
+        )..where((p) => p.remoteId.isIn(remoteIds))).write(
+          ProvidersCompanion(
+            isActive: const Value(false),
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        );
       case 'services':
-        await (update(services)..where((s) => s.remoteId.isIn(remoteIds)))
-            .write(ServicesCompanion(
-          isActive: const Value(false),
-          deletedAt: Value(now),
-          updatedAt: Value(now),
-        ));
+        await (update(
+          services,
+        )..where((s) => s.remoteId.isIn(remoteIds))).write(
+          ServicesCompanion(
+            isActive: const Value(false),
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        );
       case 'chairs':
-        await (update(chairs)..where((c) => c.remoteId.isIn(remoteIds)))
-            .write(ChairsCompanion(
-          isActive: const Value(false),
-          deletedAt: Value(now),
-          updatedAt: Value(now),
-        ));
+        await (update(chairs)..where((c) => c.remoteId.isIn(remoteIds))).write(
+          ChairsCompanion(
+            isActive: const Value(false),
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        );
       case 'consumables':
-        await (update(consumableItems)
-              ..where((m) => m.remoteProductId.isIn(remoteIds)))
-            .write(ConsumableItemsCompanion(
-          isActive: const Value(false),
-          deletedAt: Value(now),
-          updatedAt: Value(now),
-        ));
+        await (update(
+          consumableItems,
+        )..where((m) => m.remoteProductId.isIn(remoteIds))).write(
+          ConsumableItemsCompanion(
+            isActive: const Value(false),
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        );
       case 'cashboxes':
-        await (update(cashboxes)..where((c) => c.remoteId.isIn(remoteIds)))
-            .write(CashboxesCompanion(
-          isActive: const Value(false),
-          deletedAt: Value(now),
-          updatedAt: Value(now),
-        ));
+        await (update(
+          cashboxes,
+        )..where((c) => c.remoteId.isIn(remoteIds))).write(
+          CashboxesCompanion(
+            isActive: const Value(false),
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        );
     }
   }
 
@@ -533,13 +564,15 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     int? remoteId,
   }) async {
     if (uuid != null && uuid.isNotEmpty) {
-      final byUuid = await (select(patients)..where((p) => p.uuid.equals(uuid)))
-          .getSingleOrNull();
+      final byUuid = await (select(
+        patients,
+      )..where((p) => p.uuid.equals(uuid))).getSingleOrNull();
       if (byUuid != null) return byUuid;
     }
     if (remoteId != null) {
-      return (select(patients)..where((p) => p.remoteId.equals(remoteId)))
-          .getSingleOrNull();
+      return (select(
+        patients,
+      )..where((p) => p.remoteId.equals(remoteId))).getSingleOrNull();
     }
     return null;
   }
@@ -549,16 +582,16 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     int? remoteId,
   }) async {
     if (uuid != null && uuid.isNotEmpty) {
-      final byUuid =
-          await (select(providers)..where((p) => p.uuid.equals(uuid)))
-              .getSingleOrNull();
+      final byUuid = await (select(
+        providers,
+      )..where((p) => p.uuid.equals(uuid))).getSingleOrNull();
       if (byUuid != null) return byUuid;
     }
     if (remoteId != null) {
-      return (select(providers)
-            ..where(
-              (p) => p.remoteId.equals(remoteId) | p.remotePartyId.equals(remoteId),
-            ))
+      return (select(providers)..where(
+            (p) =>
+                p.remoteId.equals(remoteId) | p.remotePartyId.equals(remoteId),
+          ))
           .getSingleOrNull();
     }
     return null;
@@ -569,13 +602,15 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     int? remoteId,
   }) async {
     if (uuid != null && uuid.isNotEmpty) {
-      final byUuid = await (select(chairs)..where((c) => c.uuid.equals(uuid)))
-          .getSingleOrNull();
+      final byUuid = await (select(
+        chairs,
+      )..where((c) => c.uuid.equals(uuid))).getSingleOrNull();
       if (byUuid != null) return byUuid;
     }
     if (remoteId != null) {
-      return (select(chairs)..where((c) => c.remoteId.equals(remoteId)))
-          .getSingleOrNull();
+      return (select(
+        chairs,
+      )..where((c) => c.remoteId.equals(remoteId))).getSingleOrNull();
     }
     return null;
   }
@@ -585,13 +620,15 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     int? remoteId,
   }) async {
     if (uuid != null && uuid.isNotEmpty) {
-      final byUuid = await (select(services)..where((s) => s.uuid.equals(uuid)))
-          .getSingleOrNull();
+      final byUuid = await (select(
+        services,
+      )..where((s) => s.uuid.equals(uuid))).getSingleOrNull();
       if (byUuid != null) return byUuid;
     }
     if (remoteId != null) {
-      return (select(services)..where((s) => s.remoteId.equals(remoteId)))
-          .getSingleOrNull();
+      return (select(
+        services,
+      )..where((s) => s.remoteId.equals(remoteId))).getSingleOrNull();
     }
     return null;
   }
@@ -601,11 +638,15 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
   }
 
   Future<List<Appointment>> listConflictAppointments() {
-    return (select(appointments)..where((a) => a.needsReview.equals(true)))
-        .get();
+    return (select(
+      appointments,
+    )..where((a) => a.needsReview.equals(true))).get();
   }
 
-  Future<void> resolvePatientConflict(int patientId, {required bool keepLocal}) async {
+  Future<void> resolvePatientConflict(
+    int patientId, {
+    required bool keepLocal,
+  }) async {
     await (update(patients)..where((p) => p.id.equals(patientId))).write(
       PatientsCompanion(
         needsReview: const Value(false),
@@ -615,8 +656,13 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     );
   }
 
-  Future<void> resolveAppointmentConflict(int appointmentId, {required bool keepLocal}) async {
-    await (update(appointments)..where((a) => a.id.equals(appointmentId))).write(
+  Future<void> resolveAppointmentConflict(
+    int appointmentId, {
+    required bool keepLocal,
+  }) async {
+    await (update(
+      appointments,
+    )..where((a) => a.id.equals(appointmentId))).write(
       AppointmentsCompanion(
         needsReview: const Value(false),
         isSynced: Value(!keepLocal),
@@ -636,9 +682,10 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     String gender = 'male',
     String source = 'online',
   }) async {
-    final existing = await (select(patients)
-          ..where((p) => p.uuid.equals(uuid) | p.remoteId.equals(remoteId)))
-        .getSingleOrNull();
+    final existing =
+        await (select(patients)
+              ..where((p) => p.uuid.equals(uuid) | p.remoteId.equals(remoteId)))
+            .getSingleOrNull();
 
     if (existing != null) {
       if (!existing.isSynced) {
@@ -695,14 +742,16 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     String source = 'online',
     String? notes,
   }) async {
-    final existing = await (select(appointments)
-          ..where((a) => a.uuid.equals(uuid) | a.remoteId.equals(remoteId)))
-        .getSingleOrNull();
+    final existing =
+        await (select(appointments)
+              ..where((a) => a.uuid.equals(uuid) | a.remoteId.equals(remoteId)))
+            .getSingleOrNull();
 
     if (existing != null) {
       if (!existing.isSynced) {
-        await (update(appointments)..where((a) => a.id.equals(existing.id)))
-            .write(
+        await (update(
+          appointments,
+        )..where((a) => a.id.equals(existing.id))).write(
           AppointmentsCompanion(
             needsReview: const Value(true),
             remoteId: Value(remoteId),
@@ -710,8 +759,9 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
         );
         return;
       }
-      await (update(appointments)..where((a) => a.id.equals(existing.id)))
-          .write(
+      await (update(
+        appointments,
+      )..where((a) => a.id.equals(existing.id))).write(
         AppointmentsCompanion(
           remoteId: Value(remoteId),
           patientId: Value(patientId),

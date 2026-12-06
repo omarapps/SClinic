@@ -149,7 +149,8 @@ GoRouter buildAppRouter({
       ),
       ShellRoute(
         builder: (context, state, child) {
-          final cloudLinked = sl.isRegistered<EdgeCloudBindingService>() &&
+          final cloudLinked =
+              sl.isRegistered<EdgeCloudBindingService>() &&
               sl<EdgeCloudBindingService>().isLinked;
           final pendingSync = sl.isRegistered<EdgeSyncEngine>()
               ? sl<EdgeSyncEngine>().status.pendingCount
@@ -235,11 +236,13 @@ GoRouter buildAppRouter({
                 signProgressNote: sl<SignProgressNoteUseCase>(),
                 issuePrescription: sl<IssuePrescriptionUseCase>(),
                 signConsent: sl<SignConsentUseCase>(),
+                attachFile: sl<AttachClinicalFileUseCase>(),
                 actorUserId: sessionCubit.state.currentUser?.id,
-                canViewClinicalNotes:
-                    sessionCubit.can(AppCapability.viewClinicalNotes),
-                canEditClinical: sessionCubit
-                        .can(AppCapability.chartOdontogramAndPlans) ||
+                canViewClinicalNotes: sessionCubit.can(
+                  AppCapability.viewClinicalNotes,
+                ),
+                canEditClinical:
+                    sessionCubit.can(AppCapability.chartOdontogramAndPlans) ||
                     sessionCubit.can(AppCapability.signSoapAndPrescriptions),
               );
             },
@@ -293,21 +296,18 @@ GoRouter buildAppRouter({
           ),
           GoRoute(
             path: AppRoutes.setupProviders,
-            builder: (context, state) => ProvidersManagementScreen(
-              setupDao: sl<ClinicSetupDao>(),
-            ),
+            builder: (context, state) =>
+                ProvidersManagementScreen(setupDao: sl<ClinicSetupDao>()),
           ),
           GoRoute(
             path: AppRoutes.setupChairs,
-            builder: (context, state) => ChairsManagementScreen(
-              setupDao: sl<ClinicSetupDao>(),
-            ),
+            builder: (context, state) =>
+                ChairsManagementScreen(setupDao: sl<ClinicSetupDao>()),
           ),
           GoRoute(
             path: AppRoutes.setupServices,
-            builder: (context, state) => ServicesCatalogScreen(
-              setupDao: sl<ClinicSetupDao>(),
-            ),
+            builder: (context, state) =>
+                ServicesCatalogScreen(setupDao: sl<ClinicSetupDao>()),
           ),
           GoRoute(
             path: AppRoutes.cloud,
@@ -337,15 +337,13 @@ GoRouter buildAppRouter({
           ),
           GoRoute(
             path: AppRoutes.settingsLan,
-            builder: (context, state) => LanNetworkSettingsScreen(
-              coordinator: sl(),
-            ),
+            builder: (context, state) =>
+                LanNetworkSettingsScreen(coordinator: sl()),
           ),
           GoRoute(
             path: AppRoutes.settingsPrinters,
-            builder: (context, state) => PrinterSettingsScreen(
-              configService: sl<PrintConfigService>(),
-            ),
+            builder: (context, state) =>
+                PrinterSettingsScreen(configService: sl<PrintConfigService>()),
           ),
           GoRoute(
             path: AppRoutes.settingsUsers,

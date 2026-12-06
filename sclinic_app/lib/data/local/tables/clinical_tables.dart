@@ -90,7 +90,10 @@ class ToothRecords extends Table {
   BoolColumn get isPresent => boolean().withDefault(const Constant(true))();
   BoolColumn get isPrimary => boolean().withDefault(const Constant(false))();
   TextColumn get surfacesJson => text().withDefault(
-      const Constant('{"m":"sound","o":"sound","d":"sound","b":"sound","l":"sound"}'))();
+    const Constant(
+      '{"m":"sound","o":"sound","d":"sound","b":"sound","l":"sound"}',
+    ),
+  )();
   TextColumn get toothStatus => text().withDefault(const Constant('sound'))();
   TextColumn get notes => text().nullable()();
   DateTimeColumn get chartedAt => dateTime().nullable()();
@@ -100,8 +103,8 @@ class ToothRecords extends Table {
 
   @override
   List<Set<Column>> get uniqueKeys => [
-        {patientId, toothNumber},
-      ];
+    {patientId, toothNumber},
+  ];
 }
 
 @TableIndex(name: 'idx_plans_patient_status', columns: {#patientId, #status})
@@ -139,7 +142,8 @@ class TreatmentLines extends Table {
   IntColumn get planId => integer().references(TreatmentPlans, #id)();
   IntColumn get serviceId => integer().references(Services, #id)();
   TextColumn get laterality => text().withDefault(const Constant('NA'))();
-  TextColumn get toothUniversalKey => text().nullable()(); // e.g. "36" or "36MO"
+  TextColumn get toothUniversalKey =>
+      text().nullable()(); // e.g. "36" or "36MO"
   TextColumn get toothJson => text().nullable()();
   TextColumn get description => text().nullable()();
   IntColumn get quantity => integer().withDefault(const Constant(1))();
@@ -241,8 +245,9 @@ class ClinicalAttachments extends Table {
   IntColumn get patientId => integer().references(Patients, #id)();
   IntColumn get visitId => integer().nullable().references(Visits, #id)();
   IntColumn get toothNumber => integer().nullable()();
-  TextColumn get category =>
-      text().withDefault(const Constant('xray'))(); // xray | opg | cbct | photo | doc
+  TextColumn get category => text().withDefault(
+    const Constant('xray'),
+  )(); // xray | opg | cbct | photo | doc | id_card | insurance_card
   TextColumn get title => text()();
   TextColumn get relativePath => text()();
   TextColumn get mimeType => text().withDefault(const Constant('image/png'))();

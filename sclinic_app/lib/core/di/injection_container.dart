@@ -190,6 +190,7 @@ Future<void> initDependencies({
       'clinic.progress_note_signed',
       'clinic.prescription_issued',
       'clinic.consent_signed',
+      'clinic.attachment_created',
       'clinic.payment',
       'clinic.expense',
       'clinic.doctor_settlement',
@@ -387,7 +388,11 @@ Future<void> initDependencies({
     ),
   );
   sl.registerSingleton<AttachClinicalFileUseCase>(
-    AttachClinicalFileUseCase(clinicalDao: db.clinicalDao),
+    AttachClinicalFileUseCase(
+      db: db,
+      clinicalDao: db.clinicalDao,
+      outboxEnqueuer: sl<OutboxEnqueuer>(),
+    ),
   );
 
   sl.registerSingleton<OpenShiftUseCase>(

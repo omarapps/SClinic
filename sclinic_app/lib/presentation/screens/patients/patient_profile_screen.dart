@@ -1,7 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 
+import '../../../core/utils/app_storage_dir.dart';
 import '../../../core/utils/arabic_labels.dart';
 import '../../../data/local/daos/booking_dao.dart';
 import '../../../data/local/daos/clinic_setup_dao.dart';
@@ -35,6 +39,7 @@ class PatientProfileScreen extends StatefulWidget {
     required this.signProgressNote,
     required this.issuePrescription,
     required this.signConsent,
+    required this.attachFile,
     this.actorUserId,
     this.canViewClinicalNotes = true,
     this.canEditClinical = true,
@@ -54,6 +59,7 @@ class PatientProfileScreen extends StatefulWidget {
   final SignProgressNoteUseCase signProgressNote;
   final IssuePrescriptionUseCase issuePrescription;
   final SignConsentUseCase signConsent;
+  final AttachClinicalFileUseCase attachFile;
   final int? actorUserId;
   final bool canViewClinicalNotes;
   final bool canEditClinical;
@@ -94,13 +100,16 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
     for (final p in plans) {
       linesMap[p.id] = await widget.clinicalDao.listTreatmentLines(p.id);
     }
-    final visits = await widget.bookingDao.listVisitsForPatient(widget.patientId);
+    final visits = await widget.bookingDao.listVisitsForPatient(
+      widget.patientId,
+    );
     final notes = await widget.clinicalDao.listProgressNotes(widget.patientId);
     final rxs = await widget.clinicalDao.listPrescriptions(widget.patientId);
     final consents = await widget.clinicalDao.listConsents(widget.patientId);
     final attachs = await widget.clinicalDao.listAttachments(widget.patientId);
-    final txs =
-        await widget.treasuryDao.listTransactionsForPatient(widget.patientId);
+    final txs = await widget.treasuryDao.listTransactionsForPatient(
+      widget.patientId,
+    );
     final services = await widget.setupDao.listActiveServices();
     final providers = await widget.setupDao.listActiveProviders();
 
@@ -156,7 +165,8 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                   TextField(
                     controller: allergiesCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'الحساسية (افصل بفاصلة: Penicillin, Lidocaine)',
+                      labelText:
+                          'الحساسية (افصل بفاصلة: Penicillin, Lidocaine)',
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -206,7 +216,9 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                   ),
                   TextField(
                     controller: precautionsCtrl,
-                    decoration: const InputDecoration(labelText: 'احتياطات إضافية'),
+                    decoration: const InputDecoration(
+                      labelText: 'احتياطات إضافية',
+                    ),
                   ),
                 ],
               ),
@@ -285,7 +297,9 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                   const SizedBox(height: 10),
                   DropdownButtonFormField<int>(
                     initialValue: providerId,
-                    decoration: const InputDecoration(labelText: 'الطبيب المعالج'),
+                    decoration: const InputDecoration(
+                      labelText: 'الطبيب المعالج',
+                    ),
                     items: _providers
                         .map(
                           (d) => DropdownMenuItem(
@@ -304,7 +318,9 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                         flex: 2,
                         child: DropdownButtonFormField<int>(
                           initialValue: selectedServiceId,
-                          decoration: const InputDecoration(labelText: 'الإجراء'),
+                          decoration: const InputDecoration(
+                            labelText: 'الإجراء',
+                          ),
                           items: _services
                               .map(
                                 (s) => DropdownMenuItem(
@@ -332,16 +348,17 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                       const SizedBox(width: 8),
                       FilledButton(
                         onPressed: () {
-                          final srv = _services
-                              .firstWhere((s) => s.id == selectedServiceId);
+                          final srv = _services.firstWhere(
+                            (s) => s.id == selectedServiceId,
+                          );
                           setDlg(() {
                             drafts.add(
                               PlanLineDraft(
                                 serviceId: srv.id,
                                 toothUniversalKey:
                                     toothKeyCtrl.text.trim().isEmpty
-                                        ? null
-                                        : toothKeyCtrl.text.trim(),
+                                    ? null
+                                    : toothKeyCtrl.text.trim(),
                                 description: srv.nameAr,
                                 unitFeeMinor: srv.defaultFeeMinor,
                                 labFeeMinor: srv.defaultLabFeeMinor,
@@ -356,19 +373,18 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                   ),
                   const SizedBox(height: 12),
                   ...drafts.asMap().entries.map(
-                        (e) => ListTile(
-                          dense: true,
-                          title: Text(e.value.description ?? ''),
-                          subtitle: Text(
-                            'السن: ${e.value.toothUniversalKey ?? 'عام'} • ${ArabicLabels.egp(e.value.unitFeeMinor)}',
-                          ),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () =>
-                                setDlg(() => drafts.removeAt(e.key)),
-                          ),
-                        ),
+                    (e) => ListTile(
+                      dense: true,
+                      title: Text(e.value.description ?? ''),
+                      subtitle: Text(
+                        'السن: ${e.value.toothUniversalKey ?? 'عام'} • ${ArabicLabels.egp(e.value.unitFeeMinor)}',
                       ),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => setDlg(() => drafts.removeAt(e.key)),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -379,8 +395,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
               child: const Text('إلغاء'),
             ),
             FilledButton(
-              onPressed:
-                  drafts.isEmpty ? null : () => Navigator.pop(ctx, true),
+              onPressed: drafts.isEmpty ? null : () => Navigator.pop(ctx, true),
               child: const Text('حفظ الخطة'),
             ),
           ],
@@ -429,12 +444,16 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
               children: [
                 TextField(
                   controller: sCtrl,
-                  decoration: const InputDecoration(labelText: 'S: شكوى المريض'),
+                  decoration: const InputDecoration(
+                    labelText: 'S: شكوى المريض',
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: oCtrl,
-                  decoration: const InputDecoration(labelText: 'O: الفحص السريري'),
+                  decoration: const InputDecoration(
+                    labelText: 'O: الفحص السريري',
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -444,7 +463,9 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: pCtrl,
-                  decoration: const InputDecoration(labelText: 'P: الخطة والخطوة التالية'),
+                  decoration: const InputDecoration(
+                    labelText: 'P: الخطة والخطوة التالية',
+                  ),
                 ),
               ],
             ),
@@ -478,7 +499,9 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
 
   Future<void> _openRxDialog() async {
     if (_providers.isEmpty) return;
-    final selected = <DentalDrugPreset>[DentalConsentCatalog.commonDentalDrugs.first];
+    final selected = <DentalDrugPreset>[
+      DentalConsentCatalog.commonDentalDrugs.first,
+    ];
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -493,7 +516,9 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                 return CheckboxListTile(
                   value: checked,
                   title: Text('${drug.name} (${drug.strength})'),
-                  subtitle: Text('${drug.defaultFrequency} • ${drug.defaultDurationDays}'),
+                  subtitle: Text(
+                    '${drug.defaultFrequency} • ${drug.defaultDurationDays}',
+                  ),
                   onChanged: (v) {
                     setDlg(() {
                       if (v == true) {
@@ -513,8 +538,9 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
               child: const Text('إلغاء'),
             ),
             FilledButton(
-              onPressed:
-                  selected.isEmpty ? null : () => Navigator.pop(ctx, true),
+              onPressed: selected.isEmpty
+                  ? null
+                  : () => Navigator.pop(ctx, true),
               child: const Text('إصدار الروشتة'),
             ),
           ],
@@ -558,6 +584,118 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
       signaturePngBytes: bytes,
     );
     await _load();
+  }
+
+  static const List<(String, String, IconData)> _attachmentCategories = [
+    ('xray', 'أشعة', Icons.medical_services),
+    ('opg', 'بانوراما', Icons.panorama),
+    ('cbct', 'مقطعية', Icons.view_in_ar),
+    ('photo', 'صورة سريرية', Icons.camera_alt),
+    ('doc', 'مستند', Icons.description),
+    ('id_card', 'صورة الكارنيه', Icons.badge),
+    ('insurance_card', 'صورة البطاقة', Icons.credit_card),
+  ];
+
+  Future<void> _attachFile() async {
+    final category = await _pickAttachmentCategory();
+    if (category == null || !mounted) return;
+    // file_picker 13.x: static pickFile() → PlatformFile? (single pick).
+    final picked = await FilePicker.pickFile();
+    if (picked == null || picked.path == null) return;
+    try {
+      await widget.attachFile(
+        patientId: widget.patientId,
+        category: category,
+        title: picked.name,
+        sourceFile: File(picked.path!),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
+      return;
+    }
+    await _load();
+  }
+
+  Future<String?> _pickAttachmentCategory() {
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إرفاق ملف للمريض'),
+        content: SizedBox(
+          width: 320,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (value, label, icon) in _attachmentCategories)
+                ListTile(
+                  leading: Icon(icon, color: Colors.teal),
+                  title: Text(label),
+                  onTap: () => Navigator.pop(ctx, value),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openAttachmentViewer(ClinicalAttachment a) async {
+    final dir = await resolveWritableAppDir('Attachments');
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (ctx) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: SafeArea(
+          child: Stack(
+            children: [
+              InteractiveViewer(
+                maxScale: 8,
+                child: Center(
+                  child: Image.file(
+                    File(p.join(dir.path, a.relativePath)),
+                    errorBuilder: (_, _, _) => const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'تعذر تحميل الصورة',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.topLeft,
+                child: IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes بايت';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} ك.ب';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} م.ب';
   }
 
   List<String> _decodeList(String? jsonStr) {
@@ -631,7 +769,9 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('الهاتف: ${p.phone}'),
-                Text('السن: ${ArabicLabels.ageLabel(p.dateOfBirth) ?? 'غير محدد'}'),
+                Text(
+                  'السن: ${ArabicLabels.ageLabel(p.dateOfBirth) ?? 'غير محدد'}',
+                ),
                 Text(
                   'النوع: ${ArabicLabels.gender(p.gender)} • فصيلة الدم: ${p.bloodType}',
                 ),
@@ -733,7 +873,8 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
                       subtitle: Text(
                         '${ArabicLabels.egp(l.totalFeeMinor)} • ${l.status}',
                       ),
-                      trailing: l.status != TreatmentLineStatus.completed.dbValue &&
+                      trailing:
+                          l.status != TreatmentLineStatus.completed.dbValue &&
                               widget.canEditClinical
                           ? OutlinedButton(
                               onPressed: () async {
@@ -766,7 +907,9 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
         final v = _visits[i];
         return Card(
           child: ListTile(
-            title: Text('زيارة #${v.queueNumber} — ${ArabicLabels.visitStatus(v.status)}'),
+            title: Text(
+              'زيارة #${v.queueNumber} — ${ArabicLabels.visitStatus(v.status)}',
+            ),
             subtitle: Text(v.chiefComplaint ?? ''),
           ),
         );
@@ -851,19 +994,43 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
             child: ListTile(
               leading: const Icon(Icons.verified_user, color: Colors.teal),
               title: Text(c.titleAr),
-              subtitle: Text('الموقّع: ${c.signerName} • SHA256: ${c.signatureSha256.substring(0, 12)}...'),
+              subtitle: Text(
+                'الموقّع: ${c.signerName} • SHA256: ${c.signatureSha256.substring(0, 12)}...',
+              ),
             ),
           ),
         ),
         const Divider(),
-        Text('المرفقات والأشعة (${_attachments.length})'),
-        ..._attachments.map(
-          (a) => ListTile(
-            leading: const Icon(Icons.image),
-            title: Text(a.title),
-            subtitle: Text('${a.category} • ${a.sizeBytes} bytes'),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.icon(
+            onPressed: _attachFile,
+            icon: const Icon(Icons.attach_file),
+            label: const Text('إرفاق ملف'),
           ),
         ),
+        const SizedBox(height: 8),
+        Text('المرفقات والأشعة (${_attachments.length})'),
+        ..._attachments.map((a) {
+          final isImage = a.mimeType.startsWith('image/');
+          return ListTile(
+            leading: Icon(
+              isImage ? Icons.image : Icons.description,
+              color: Colors.teal,
+            ),
+            title: Text(a.title),
+            subtitle: Text(
+              '${ArabicLabels.attachmentCategory(a.category)} • ${_formatBytes(a.sizeBytes)}',
+            ),
+            trailing: Chip(
+              label: Text(a.isSynced ? 'مُزامن' : 'محلي'),
+              backgroundColor: a.isSynced
+                  ? Colors.green.shade50
+                  : Colors.orange.shade50,
+            ),
+            onTap: isImage ? () => _openAttachmentViewer(a) : null,
+          );
+        }),
       ],
     );
   }

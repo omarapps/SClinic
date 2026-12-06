@@ -35,8 +35,9 @@ dependencies:
   cryptography: ^2.7.0
   qr: ^3.0.2
   sbs_edge_sync:
-    path: ../../packages/sbs_edge_sync
+    path: ../packages/sbs_edge_sync
   connectivity_plus: ^6.1.0
+  file_picker: ^13.4.1
 
 hooks:
   user_defines:

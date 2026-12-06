@@ -1,9 +1,13 @@
 ﻿// ignore_for_file: prefer_initializing_formals
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:cryptography/cryptography.dart' hide Hmac;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Abstraction over the native Windows C++ `SecurityBridge` MethodChannel
 /// (`com.suezat.sclinic/native_security`) so unit tests can inject
@@ -30,13 +34,43 @@ abstract class NativeSecurityBridge {
   Future<String?> pickLicenseFile();
 }
 
-/// Production Windows MethodChannel implementation backed by `security_bridge.cpp`.
+/// Production native security bridge:
+/// - On Windows: backed by `security_bridge.cpp` (Win32 DPAPI, Registry, SMBIOS/WMI).
+/// - On macOS / Linux / Android: backed by OS Keychain/Keystore (`FlutterSecureStorage`)
+///   + AES-256-GCM wrapping and `FilePicker`.
 class MethodChannelNativeSecurityBridge implements NativeSecurityBridge {
-  MethodChannelNativeSecurityBridge([MethodChannel? channel])
-      : _channel = channel ?? const MethodChannel(_channelName);
+  MethodChannelNativeSecurityBridge([
+    MethodChannel? channel,
+    FlutterSecureStorage? secureStorage,
+  ])  : _channel = channel ?? const MethodChannel(_channelName),
+        _secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   static const String _channelName = 'com.suezat.sclinic/native_security';
+  static const String _keychainWrapKey = 'sclinic_os_wrap_key_v1';
+  static const String _anchorKeyPrefix = 'sclinic_anchor_';
+
   final MethodChannel _channel;
+  final FlutterSecureStorage _secureStorage;
+  final AesGcm _aesGcm = AesGcm.with256bits();
+
+  Future<Uint8List> _getOrCreateOsWrapKey() async {
+    final existing = await _secureStorage.read(key: _keychainWrapKey);
+    if (existing != null && existing.isNotEmpty) {
+      return Uint8List.fromList(base64Decode(existing));
+    }
+    final rng = Random.secure();
+    final key = Uint8List.fromList(List<int>.generate(32, (_) => rng.nextInt(256)));
+    await _secureStorage.write(key: _keychainWrapKey, value: base64Encode(key));
+    return key;
+  }
+
+  List<int> _deriveOsAesKey(Uint8List masterKey, Uint8List? entropy) {
+    final hmac = Hmac(sha256, masterKey);
+    final label = entropy != null && entropy.isNotEmpty
+        ? entropy
+        : utf8.encode('sclinic:keychain:v1');
+    return hmac.convert(label).bytes;
+  }
 
   @override
   Future<Map<String, String>> getHardwareSignals() async {
@@ -64,6 +98,24 @@ class MethodChannelNativeSecurityBridge implements NativeSecurityBridge {
     required Uint8List data,
     Uint8List? entropy,
   }) async {
+    if (!Platform.isWindows) {
+      final masterKey = await _getOrCreateOsWrapKey();
+      final secretKey = SecretKey(_deriveOsAesKey(masterKey, entropy));
+      final nonce = _aesGcm.newNonce();
+      final box = await _aesGcm.encrypt(
+        data,
+        secretKey: secretKey,
+        nonce: nonce,
+      );
+      final envelope = jsonEncode({
+        'v': 1,
+        'alg': 'keychain-aes256gcm',
+        'nonce': base64Encode(box.nonce),
+        'ct': base64Encode(box.cipherText),
+        'mac': base64Encode(box.mac.bytes),
+      });
+      return base64Encode(utf8.encode(envelope));
+    }
     final result = await _channel.invokeMethod<String>('dpapiProtect', {
       'data': base64Encode(data),
       if (entropy != null && entropy.isNotEmpty)
@@ -80,6 +132,23 @@ class MethodChannelNativeSecurityBridge implements NativeSecurityBridge {
     required String protectedBase64,
     Uint8List? entropy,
   }) async {
+    if (!Platform.isWindows) {
+      final rawMaster = await _secureStorage.read(key: _keychainWrapKey);
+      if (rawMaster == null || rawMaster.isEmpty) {
+        throw StateError('OS Keychain wrap key is missing.');
+      }
+      final masterKey = Uint8List.fromList(base64Decode(rawMaster));
+      final decoded = jsonDecode(utf8.decode(base64Decode(protectedBase64)))
+          as Map<String, dynamic>;
+      final box = SecretBox(
+        base64Decode(decoded['ct'] as String),
+        nonce: base64Decode(decoded['nonce'] as String),
+        mac: Mac(base64Decode(decoded['mac'] as String)),
+      );
+      final secretKey = SecretKey(_deriveOsAesKey(masterKey, entropy));
+      final plain = await _aesGcm.decrypt(box, secretKey: secretKey);
+      return Uint8List.fromList(plain);
+    }
     final result = await _channel.invokeMethod<String>('dpapiUnprotect', {
       'data': protectedBase64,
       if (entropy != null && entropy.isNotEmpty)
@@ -93,7 +162,17 @@ class MethodChannelNativeSecurityBridge implements NativeSecurityBridge {
 
   @override
   Future<void> writeRegistryAnchor(String valueName, String value) async {
-    if (!Platform.isWindows) return;
+    if (!Platform.isWindows) {
+      try {
+        await _secureStorage.write(
+          key: '$_anchorKeyPrefix$valueName',
+          value: value,
+        );
+      } catch (_) {
+        // Ignore on headless/unsupported runners.
+      }
+      return;
+    }
     try {
       await _channel.invokeMethod<bool>('writeRegistryAnchor', {
         'valueName': valueName,
@@ -106,7 +185,13 @@ class MethodChannelNativeSecurityBridge implements NativeSecurityBridge {
 
   @override
   Future<String?> readRegistryAnchor(String valueName) async {
-    if (!Platform.isWindows) return null;
+    if (!Platform.isWindows) {
+      try {
+        return await _secureStorage.read(key: '$_anchorKeyPrefix$valueName');
+      } catch (_) {
+        return null;
+      }
+    }
     try {
       return await _channel.invokeMethod<String>('readRegistryAnchor', {
         'valueName': valueName,
@@ -140,7 +225,17 @@ class MethodChannelNativeSecurityBridge implements NativeSecurityBridge {
 
   @override
   Future<String?> pickLicenseFile() async {
-    if (!Platform.isWindows) return null;
+    if (!Platform.isWindows) {
+      try {
+        final picked = await FilePicker.pickFile(
+          type: FileType.custom,
+          allowedExtensions: const ['slic', 'json', 'txt'],
+        );
+        return picked?.path;
+      } catch (_) {
+        return null;
+      }
+    }
     try {
       return await _channel.invokeMethod<String>('pickLicenseFile');
     } on MissingPluginException {

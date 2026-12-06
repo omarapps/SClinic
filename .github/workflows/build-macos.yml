@@ -1,0 +1,90 @@
+name: Build S-Clinic macOS Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: macOS Release (.dmg + .zip)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Flutter doctor & pub get
+        working-directory: sclinic_app
+        run: |
+          flutter --version
+          flutter config --enable-macos-desktop
+          flutter pub get
+
+      - name: Static analysis
+        working-directory: sclinic_app
+        run: flutter analyze
+
+      - name: Unit & widget tests
+        working-directory: sclinic_app
+        run: flutter test
+
+      - name: Build macOS Release (.app)
+        working-directory: sclinic_app
+        run: flutter build macos --release
+
+      - name: Package .zip, .dmg, and SHA-256 checksums
+        working-directory: sclinic_app
+        run: |
+          set -euo pipefail
+          RELEASE_DIR="build/macos/Build/Products/Release"
+          APP_PATH=$(find "$RELEASE_DIR" -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: No .app bundle found in $RELEASE_DIR"
+            ls -la "$RELEASE_DIR"
+            exit 1
+          fi
+          echo "Found app bundle: $APP_PATH"
+
+          mkdir -p dist/dmg_staging
+          cp -R "$APP_PATH" dist/dmg_staging/
+          ln -s /Applications dist/dmg_staging/Applications
+
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" dist/S-Clinic-macOS.zip
+          hdiutil create -volname "S-Clinic" \
+            -srcfolder dist/dmg_staging \
+            -ov -format UDZO \
+            dist/S-Clinic-macOS.dmg
+
+          (cd dist && shasum -a 256 S-Clinic-macOS.dmg S-Clinic-macOS.zip > SHA256SUMS.txt)
+          ls -lh dist/
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload macOS build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: S-Clinic-macOS
+          retention-days: 30
+          path: |
+            sclinic_app/dist/S-Clinic-macOS.dmg
+            sclinic_app/dist/S-Clinic-macOS.zip
+            sclinic_app/dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            sclinic_app/dist/S-Clinic-macOS.dmg
+            sclinic_app/dist/S-Clinic-macOS.zip
+            sclinic_app/dist/SHA256SUMS.txt

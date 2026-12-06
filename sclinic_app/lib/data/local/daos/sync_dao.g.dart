@@ -17,6 +17,9 @@ mixin _$SyncDaoMixin on DatabaseAccessor<AppDatabase> {
   $RecallsTable get recalls => attachedDatabase.recalls;
   $AppointmentRemindersTable get appointmentReminders =>
       attachedDatabase.appointmentReminders;
+  $VisitsTable get visits => attachedDatabase.visits;
+  $ClinicalAttachmentsTable get clinicalAttachments =>
+      attachedDatabase.clinicalAttachments;
   $ClinicSettingsTable get clinicSettings => attachedDatabase.clinicSettings;
   SyncDaoManager get managers => SyncDaoManager(this);
 }
@@ -53,6 +56,13 @@ class SyncDaoManager {
       $$AppointmentRemindersTableTableManager(
         _db.attachedDatabase,
         _db.appointmentReminders,
+      );
+  $$VisitsTableTableManager get visits =>
+      $$VisitsTableTableManager(_db.attachedDatabase, _db.visits);
+  $$ClinicalAttachmentsTableTableManager get clinicalAttachments =>
+      $$ClinicalAttachmentsTableTableManager(
+        _db.attachedDatabase,
+        _db.clinicalAttachments,
       );
   $$ClinicSettingsTableTableManager get clinicSettings =>
       $$ClinicSettingsTableTableManager(

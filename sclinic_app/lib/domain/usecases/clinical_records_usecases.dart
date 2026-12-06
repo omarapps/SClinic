@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -125,7 +126,10 @@ class SignProgressNoteUseCase {
               'assessment': assessment,
               'plan_text': planText,
               'procedures_done': proceduresDone,
-              'next_visit_date': nextVisitDate?.toIso8601String().split('T').first,
+              'next_visit_date': nextVisitDate
+                  ?.toIso8601String()
+                  .split('T')
+                  .first,
               'signed_at': now.toUtc().toIso8601String(),
             },
           },
@@ -231,14 +235,16 @@ class IssuePrescriptionUseCase {
             'rx_number': rxNum,
             'patient_uuid': patient?.uuid,
             'items': items
-                .map((i) => {
-                      'drug_name': i.drugName,
-                      'dosage_form': i.dosageForm.dbValue,
-                      'strength': i.strength,
-                      'frequency': i.frequency,
-                      'duration_days': i.durationDays,
-                      'instructions': i.instructions,
-                    })
+                .map(
+                  (i) => {
+                    'drug_name': i.drugName,
+                    'dosage_form': i.dosageForm.dbValue,
+                    'strength': i.strength,
+                    'frequency': i.frequency,
+                    'duration_days': i.durationDays,
+                    'instructions': i.instructions,
+                  },
+                )
                 .toList(),
           },
         },
@@ -246,8 +252,9 @@ class IssuePrescriptionUseCase {
       return id;
     });
 
-    return (await _clinicalDao.listPrescriptions(patientId))
-        .firstWhere((r) => r.id == rxId);
+    return (await _clinicalDao.listPrescriptions(
+      patientId,
+    )).firstWhere((r) => r.id == rxId);
   }
 }
 
@@ -323,19 +330,28 @@ class SignConsentUseCase {
       );
     });
 
-    return (await _clinicalDao.listConsents(patientId))
-        .firstWhere((c) => c.uuid == uuid);
+    return (await _clinicalDao.listConsents(
+      patientId,
+    )).firstWhere((c) => c.uuid == uuid);
   }
 }
 
 class AttachClinicalFileUseCase {
   const AttachClinicalFileUseCase({
+    required this._db,
     required this._clinicalDao,
+    required this._outboxEnqueuer,
   });
 
+  final AppDatabase _db;
   final ClinicalDao _clinicalDao;
+  final OutboxEnqueuer _outboxEnqueuer;
 
   static const _uuid = Uuid();
+
+  /// Files at or below this size travel inline (`data_base64`) in the outbox
+  /// payload; larger files sync by reference (metadata + `relative_path`).
+  static const int maxInlineBytes = 5 * 1024 * 1024;
 
   Future<ClinicalAttachment> call({
     required int patientId,
@@ -344,7 +360,7 @@ class AttachClinicalFileUseCase {
     required String category,
     required String title,
     required File sourceFile,
-    String mimeType = 'image/png',
+    String? mimeType,
   }) async {
     final bytes = await sourceFile.readAsBytes();
     final digest = sha256.convert(bytes).toString();
@@ -358,22 +374,70 @@ class AttachClinicalFileUseCase {
     destFile.parent.createSync(recursive: true);
     await destFile.writeAsBytes(bytes, flush: true);
 
-    await _clinicalDao.insertAttachment(
-      ClinicalAttachmentsCompanion.insert(
-        uuid: uuid,
-        patientId: patientId,
-        visitId: Value(visitId),
-        toothNumber: Value(toothNumber),
-        category: Value(category),
-        title: title,
-        relativePath: relPath,
-        mimeType: Value(mimeType),
-        sizeBytes: bytes.length,
-        sha256: digest,
-      ),
-    );
+    final patient = await _clinicalDao.getPatientById(patientId);
+    final effectiveMime = mimeType ?? _mimeTypeForExtension(ext);
+    final now = DateTime.now();
+    final includeBytes = bytes.length <= maxInlineBytes;
 
-    return (await _clinicalDao.listAttachments(patientId))
-        .firstWhere((a) => a.uuid == uuid);
+    await _db.transaction(() async {
+      await _clinicalDao.insertAttachment(
+        ClinicalAttachmentsCompanion.insert(
+          uuid: uuid,
+          patientId: patientId,
+          visitId: Value(visitId),
+          toothNumber: Value(toothNumber),
+          category: Value(category),
+          title: title,
+          relativePath: relPath,
+          mimeType: Value(effectiveMime),
+          sizeBytes: bytes.length,
+          sha256: digest,
+        ),
+      );
+
+      await _outboxEnqueuer.enqueueIfLinked(
+        entityType: 'clinic.attachment_created',
+        entityUuid: uuid,
+        payload: {
+          'client_uuid': uuid,
+          'event_type': 'clinic.attachment_created',
+          'occurred_at': now.toUtc().toIso8601String(),
+          'data': {
+            'attachment_uuid': uuid,
+            'patient_uuid': patient?.uuid,
+            'category': category,
+            'title': title,
+            'mime_type': effectiveMime,
+            'size_bytes': bytes.length,
+            'sha256': digest,
+            'relative_path': relPath,
+            'captured_at': now.toUtc().toIso8601String(),
+            if (includeBytes) 'data_base64': base64Encode(bytes),
+            'bytes_included': includeBytes,
+          },
+        },
+      );
+    });
+
+    return (await _clinicalDao.listAttachments(
+      patientId,
+    )).firstWhere((a) => a.uuid == uuid);
   }
+
+  static String _mimeTypeForExtension(String ext) => switch (ext
+      .toLowerCase()) {
+    '.png' => 'image/png',
+    '.jpg' || '.jpeg' => 'image/jpeg',
+    '.gif' => 'image/gif',
+    '.webp' => 'image/webp',
+    '.bmp' => 'image/bmp',
+    '.pdf' => 'application/pdf',
+    '.doc' => 'application/msword',
+    '.docx' =>
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    '.xls' => 'application/vnd.ms-excel',
+    '.txt' => 'text/plain',
+    '.csv' => 'text/csv',
+    _ => 'application/octet-stream',
+  };
 }

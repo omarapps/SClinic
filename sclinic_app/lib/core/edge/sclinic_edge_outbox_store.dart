@@ -20,7 +20,8 @@ class SclinicEdgeOutboxStore implements EdgeOutboxStore {
     final rows = await _syncDao.getDueOutboxItems(limit: limit);
     return rows.map((row) {
       final decoded = jsonDecode(row.payloadJson) as Map<String, dynamic>;
-      final isShift = row.entityType == 'shift_close' ||
+      final isShift =
+          row.entityType == 'shift_close' ||
           row.entityType == 'shift_closing' ||
           row.entityType == 'shift';
       final isVoid =
@@ -45,10 +46,11 @@ class SclinicEdgeOutboxStore implements EdgeOutboxStore {
       }
 
       if (isVoid) {
-        final origUuid = (decoded['original_client_uuid'] ??
-                decoded['target_client_uuid'] ??
-                row.entityUuid)
-            .toString();
+        final origUuid =
+            (decoded['original_client_uuid'] ??
+                    decoded['target_client_uuid'] ??
+                    row.entityUuid)
+                .toString();
         decoded['original_client_uuid'] = origUuid;
         decoded['void_client_uuid'] ??=
             decoded['reversal_client_uuid'] ?? row.entityUuid;
@@ -100,6 +102,7 @@ class SclinicEdgeOutboxStore implements EdgeOutboxStore {
       'treatment_plan' => 'clinic.treatment_plan_upsert',
       'prescription' => 'clinic.prescription_issued',
       'consent' => 'clinic.consent_signed',
+      'attachment' => 'clinic.attachment_created',
       'payment' => 'clinic.payment',
       'expense' => 'clinic.expense',
       'doctor_settlement' => 'clinic.doctor_settlement',
@@ -116,8 +119,8 @@ class SclinicEdgeOutboxStore implements EdgeOutboxStore {
 
     // 1. AnswerMachine reminder dispatch ACK reconciliation
     if (eventType == 'clinic.reminder_dispatch' || ack['dispatch_id'] != null) {
-      final reminderUuid =
-          (item.payload['reminder_uuid'] ?? item.clientUuid).toString();
+      final reminderUuid = (item.payload['reminder_uuid'] ?? item.clientUuid)
+          .toString();
       await _syncDao.markReminderDispatched(
         reminderUuid: reminderUuid,
         dispatchId: ack['dispatch_id']?.toString(),
@@ -130,6 +133,14 @@ class SclinicEdgeOutboxStore implements EdgeOutboxStore {
     final remotePartyId =
         (ack['remote_party_id'] as num?)?.toInt() ??
         (ack['party_id'] as num?)?.toInt();
+
+    // 3. Clinical attachment ACK reconciliation (server may return remote_id)
+    if (eventType == 'clinic.attachment_created') {
+      await _syncDao.markAttachmentSynced(
+        uuid: item.clientUuid,
+        remoteId: remoteId != null && remoteId > 0 ? remoteId : null,
+      );
+    }
 
     if (remoteId != null && remoteId > 0) {
       switch (eventType) {
@@ -209,8 +220,10 @@ class SclinicEdgeOutboxStore implements EdgeOutboxStore {
       return;
     }
 
-    final backoffSeconds =
-        math.min(1800, 30 * math.pow(2, math.max(0, attempts - 1)).toInt());
+    final backoffSeconds = math.min(
+      1800,
+      30 * math.pow(2, math.max(0, attempts - 1)).toInt(),
+    );
     await _syncDao.markOutboxRetryOrFailed(
       id: int.parse(item.id),
       nextAttemptCount: attempts,

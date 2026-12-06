@@ -1,0 +1,23 @@
+name: sbs_edge_sync
+description: Unified Edge Gateway SDK (registration, secure token storage, offline outbox sync, and Z-report models) for SBusinessSuite companion Flutter apps.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+  flutter: '>=3.19.0'
+
+dependencies:
+  crypto: ^3.0.3
+  device_info_plus: '>=9.0.0 <14.0.0'
+  dio: ^5.4.0
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: '>=9.0.0 <11.0.0'
+  shared_preferences: ^2.2.2
+  uuid: ^4.3.3
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
