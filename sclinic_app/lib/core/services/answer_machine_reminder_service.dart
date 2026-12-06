@@ -48,7 +48,10 @@ class AnswerMachineReminderService {
                 receiveTimeout: const Duration(seconds: 12),
               ),
             ),
-        _storage = secureStorage ?? const FlutterSecureStorage();
+        _storage = secureStorage ??
+            const FlutterSecureStorage(
+              mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+            );
 
   final BookingDao _bookingDao;
   final SyncDao _syncDao;

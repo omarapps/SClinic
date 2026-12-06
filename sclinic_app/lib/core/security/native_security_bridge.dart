@@ -1,4 +1,4 @@
-﻿// ignore_for_file: prefer_initializing_formals
+// ignore_for_file: prefer_initializing_formals
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -43,7 +43,10 @@ class MethodChannelNativeSecurityBridge implements NativeSecurityBridge {
     MethodChannel? channel,
     FlutterSecureStorage? secureStorage,
   ])  : _channel = channel ?? const MethodChannel(_channelName),
-        _secureStorage = secureStorage ?? const FlutterSecureStorage();
+        _secureStorage = secureStorage ??
+            const FlutterSecureStorage(
+              mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+            );
 
   static const String _channelName = 'com.suezat.sclinic/native_security';
   static const String _keychainWrapKey = 'sclinic_os_wrap_key_v1';

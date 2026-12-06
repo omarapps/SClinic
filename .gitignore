@@ -8,8 +8,9 @@
 *.key
 key.properties
 
-# Local code-graph cache
+# Local code-graph & release download caches
 graphify-out/
+dist-macos/
 
 # Gradle & Flutter ephemeral build caches
 **/.gradle/

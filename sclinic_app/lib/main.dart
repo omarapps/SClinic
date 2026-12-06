@@ -91,6 +91,9 @@ Future<void> main() async {
   } on DatabaseLockedDifferentHardwareException catch (e) {
     unlockError = e.message;
     dekHex = null;
+  } catch (e) {
+    unlockError = 'تعذّر فتح خزنة المفاتيح المشفرة: $e';
+    dekHex = null;
   }
 
   runApp(
@@ -155,51 +158,59 @@ class _SClinicRootAppState extends State<SClinicRootApp> {
   }
 
   Future<void> _bootWithDek(String? dekHex) async {
-    final db = AppDatabase(encryptionKeyHex: dekHex);
-    await DatabaseSeeder(db).seedIfEmpty();
-    final clinicName =
-        await db.clinicSetupDao.getSetting('clinic_name_ar') ??
-        'عيادة سويزات لطب الأسنان';
+    try {
+      final db = AppDatabase(encryptionKeyHex: dekHex);
+      await DatabaseSeeder(db).seedIfEmpty();
+      final clinicName =
+          await db.clinicSetupDao.getSetting('clinic_name_ar') ??
+          'عيادة سويزات لطب الأسنان';
 
-    await initDependencies(
-      db: db,
-      dataDirPath: widget.dataDirPath,
-      keyVault: widget.keyVault,
-      nativeBridge: widget.nativeBridge,
-      hwService: widget.hwService,
-      licenseManager: widget.licenseManager,
-      updateService: widget.updateService,
-      startupUpdateResult: widget.startupUpdateResult,
-      activeDekHex: dekHex,
-    );
+      await initDependencies(
+        db: db,
+        dataDirPath: widget.dataDirPath,
+        keyVault: widget.keyVault,
+        nativeBridge: widget.nativeBridge,
+        hwService: widget.hwService,
+        licenseManager: widget.licenseManager,
+        updateService: widget.updateService,
+        startupUpdateResult: widget.startupUpdateResult,
+        activeDekHex: dekHex,
+      );
 
-    await sl<LicenseCubit>().initialize();
-    await sl<SessionCubit>().loadUsers();
-    await sl<EdgeCloudBindingService>().init();
-    sl<ReminderSchedulerService>().start();
-    if (sl<EdgeCloudBindingService>().isLinked) {
-      sl<EdgeSyncEngine>().start();
+      await sl<LicenseCubit>().initialize();
+      await sl<SessionCubit>().loadUsers();
+      await sl<EdgeCloudBindingService>().init();
+      sl<ReminderSchedulerService>().start();
+      if (sl<EdgeCloudBindingService>().isLinked) {
+        sl<EdgeSyncEngine>().start();
+      }
+      await sl<AppUpdateCubit>().initialize();
+
+      final router = buildAppRouter(
+        sessionCubit: sl<SessionCubit>(),
+        licenseCubit: sl<LicenseCubit>(),
+        dataDirPath: widget.dataDirPath,
+        activeDekHex: dekHex,
+        clinicName: clinicName,
+      );
+
+      if (!mounted) {
+        await db.close();
+        return;
+      }
+      setState(() {
+        _db = db;
+        _router = router;
+        _locked = false;
+        _ready = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _unlockError = 'تعذّر بدء تشغيل قاعدة البيانات المشفرة: $e';
+        _locked = true;
+      });
     }
-    await sl<AppUpdateCubit>().initialize();
-
-    final router = buildAppRouter(
-      sessionCubit: sl<SessionCubit>(),
-      licenseCubit: sl<LicenseCubit>(),
-      dataDirPath: widget.dataDirPath,
-      activeDekHex: dekHex,
-      clinicName: clinicName,
-    );
-
-    if (!mounted) {
-      await db.close();
-      return;
-    }
-    setState(() {
-      _db = db;
-      _router = router;
-      _locked = false;
-      _ready = true;
-    });
   }
 
   Future<void> _handleUnlockWithRecoveryKey(String key) async {
