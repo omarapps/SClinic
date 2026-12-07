@@ -1,0 +1,66 @@
+name: PR Quality Gate
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+concurrency:
+  group: pr-gate-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter-gate:
+    name: SClinic Flutter Analyze & Test
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sclinic_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.6"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test --reporter expanded
+
+  security-gate:
+    name: Secrets (Gitleaks) & SAST (Semgrep OSS)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install and run Gitleaks OSS
+        run: |
+          GITLEAKS_VER="8.30.1"
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz" | tar -xz -C /usr/local/bin gitleaks
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            LOG_OPTS="origin/${{ github.base_ref }}..HEAD"
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then
+            LOG_OPTS="${{ github.event.before }}..HEAD"
+          else
+            LOG_OPTS="-1"
+          fi
+          gitleaks detect --source . --log-opts="${LOG_OPTS}" --redact --exit-code 1
+      - name: Run Semgrep OSS on changed files
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            DIFF_RANGE="origin/${{ github.base_ref }}...HEAD"
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then
+            DIFF_RANGE="${{ github.event.before }}..HEAD"
+          else
+            DIFF_RANGE="HEAD~1..HEAD"
+          fi
+          mapfile -t CHANGED_FILES < <(git diff --name-only --diff-filter=ACMR "${DIFF_RANGE}" 2>/dev/null | grep -E '\.(php|ts|tsx|js|jsx|dart|py)$' || true)
+          if [ "${#CHANGED_FILES[@]}" -eq 0 ]; then
+            echo "No code files changed; skipping Semgrep."
+            exit 0
+          fi
+          docker run --rm -v "${{ github.workspace }}:/src" -w /src semgrep/semgrep \
+            semgrep scan --config p/secrets --config p/owasp-top-ten --error --quiet "${CHANGED_FILES[@]}"

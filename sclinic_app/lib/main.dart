@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ import 'core/security/license_verifier.dart';
 import 'core/security/monotonic_clock_guard.dart';
 import 'core/security/native_security_bridge.dart';
 import 'core/services/reminder_scheduler_service.dart';
+import 'core/services/sclinic_crash_reporter.dart';
 import 'core/updates/app_update_models.dart';
 import 'core/updates/app_update_service.dart';
 import 'core/utils/app_storage_dir.dart';
@@ -32,6 +34,26 @@ import 'presentation/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  final crashReporter = SClinicCrashReporter();
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    crashReporter.recordErrorFireAndForget(
+      details.exception,
+      details.stack,
+      isFatal: true,
+      route: 'flutter_error',
+    );
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    crashReporter.recordErrorFireAndForget(
+      error,
+      stack,
+      isFatal: true,
+      route: 'platform_dispatcher',
+    );
+    return false;
+  };
 
   // 1. Apply any verified staged desktop update BEFORE opening SQLCipher DB
   final updateService = AppUpdateService();
@@ -61,6 +83,7 @@ Future<void> main() async {
   final preEval = await licenseManager.evaluate();
   final dbFile = File(p.join(dataDir.path, 'sclinic.db'));
   final hw = await hwService.collect();
+  crashReporter.setDeviceId(hw.displayDeviceCode);
 
   String? dekHex;
   String? unlockError;
@@ -88,12 +111,22 @@ Future<void> main() async {
         dekHex: dekHex,
       );
     }
-  } on DatabaseLockedDifferentHardwareException catch (e) {
+  } on DatabaseLockedDifferentHardwareException catch (e, st) {
     unlockError = e.message;
     dekHex = null;
-  } catch (e) {
+    crashReporter.recordBusinessFailure(
+      operation: 'sqlcipher_hardware_mismatch',
+      error: e,
+      stack: st,
+    );
+  } catch (e, st) {
     unlockError = 'تعذّر فتح خزنة المفاتيح المشفرة: $e';
     dekHex = null;
+    crashReporter.recordBusinessFailure(
+      operation: 'sqlcipher_unlock',
+      error: e,
+      stack: st,
+    );
   }
 
   runApp(
@@ -105,6 +138,7 @@ Future<void> main() async {
       licenseManager: licenseManager,
       updateService: updateService,
       startupUpdateResult: startupUpdateResult,
+      crashReporter: crashReporter,
       initialDekHex: dekHex,
       initialUnlockError: unlockError,
     ),
@@ -121,6 +155,7 @@ class SClinicRootApp extends StatefulWidget {
     required this.licenseManager,
     required this.updateService,
     required this.startupUpdateResult,
+    required this.crashReporter,
     this.initialDekHex,
     this.initialUnlockError,
   });
@@ -132,6 +167,7 @@ class SClinicRootApp extends StatefulWidget {
   final LicenseManager licenseManager;
   final AppUpdateService updateService;
   final StagedUpdateApplyResult startupUpdateResult;
+  final SClinicCrashReporter crashReporter;
   final String? initialDekHex;
   final String? initialUnlockError;
 
@@ -150,7 +186,10 @@ class _SClinicRootAppState extends State<SClinicRootApp> {
   void initState() {
     super.initState();
     _unlockError = widget.initialUnlockError;
-    if (widget.initialDekHex == null && _unlockError != null) {
+    if (widget.initialDekHex == null ||
+        widget.initialDekHex!.isEmpty ||
+        _unlockError != null) {
+      _unlockError ??= 'تعذّر فتح قاعدة البيانات المشفرة: مفتاح التشفير غير متاح.';
       _locked = true;
     } else {
       _bootWithDek(widget.initialDekHex);
@@ -174,6 +213,7 @@ class _SClinicRootAppState extends State<SClinicRootApp> {
         licenseManager: widget.licenseManager,
         updateService: widget.updateService,
         startupUpdateResult: widget.startupUpdateResult,
+        crashReporter: widget.crashReporter,
         activeDekHex: dekHex,
       );
 
@@ -204,7 +244,12 @@ class _SClinicRootAppState extends State<SClinicRootApp> {
         _locked = false;
         _ready = true;
       });
-    } catch (e) {
+    } catch (e, st) {
+      widget.crashReporter.recordBusinessFailure(
+        operation: 'db_boot',
+        error: e,
+        stack: st,
+      );
       if (!mounted) return;
       setState(() {
         _unlockError = 'تعذّر بدء تشغيل قاعدة البيانات المشفرة: $e';

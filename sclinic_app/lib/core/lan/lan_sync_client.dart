@@ -75,15 +75,22 @@ class LanSyncClient {
     required String hubBaseUrl,
     required String nodeId,
     required String token,
+    String? hmacSecret,
   }) async {
     _hubBaseUrl = _normalizeBaseUrl(hubBaseUrl);
     _nodeId = nodeId;
     _token = token;
+    if (hmacSecret != null && hmacSecret.isNotEmpty) {
+      _hmacSecret = hmacSecret;
+    }
 
     final wsUrl = _hubBaseUrl!
         .replaceFirst('http://', 'ws://')
         .replaceFirst('https://', 'wss://');
-    _ws = await WebSocket.connect('$wsUrl/lan/v1/ws?token=$token');
+    _ws = await WebSocket.connect(
+      '$wsUrl/lan/v1/ws',
+      headers: {'Authorization': 'Bearer $token'},
+    );
     _wsSub = _ws!.listen((raw) async {
       try {
         final event =

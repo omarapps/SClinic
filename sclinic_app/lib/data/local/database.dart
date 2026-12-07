@@ -96,18 +96,21 @@ LazyDatabase _openConnection(String? encryptionKeyHex) {
     return NativeDatabase.createInBackground(
       file,
       setup: (rawDb) {
-        if (encryptionKeyHex != null && encryptionKeyHex.isNotEmpty) {
-          final verRows = rawDb.select('PRAGMA cipher_version;');
-          if (verRows.isEmpty ||
-              (verRows.first.values.first?.toString().isEmpty ?? true)) {
-            throw StateError(
-              'SQLCipher is required to open SClinic database, but PRAGMA cipher_version returned empty.',
-            );
-          }
-          rawDb.execute("PRAGMA key = \"x'$encryptionKeyHex'\";");
-          rawDb.execute('PRAGMA cipher_compatibility = 4;');
-          rawDb.select('SELECT count(*) FROM sqlite_master;');
+        if (encryptionKeyHex == null || encryptionKeyHex.trim().isEmpty) {
+          throw StateError(
+            'SQLCipher encryptionKeyHex is required to open SClinic database.',
+          );
         }
+        final verRows = rawDb.select('PRAGMA cipher_version;');
+        if (verRows.isEmpty ||
+            (verRows.first.values.first?.toString().isEmpty ?? true)) {
+          throw StateError(
+            'SQLCipher is required to open SClinic database, but PRAGMA cipher_version returned empty.',
+          );
+        }
+        rawDb.execute("PRAGMA key = \"x'$encryptionKeyHex'\";");
+        rawDb.execute('PRAGMA cipher_compatibility = 4;');
+        rawDb.select('SELECT count(*) FROM sqlite_master;');
 
         // SQLite WAL 10-year endurance & concurrency pragmas
         rawDb.execute('PRAGMA journal_mode = WAL;');

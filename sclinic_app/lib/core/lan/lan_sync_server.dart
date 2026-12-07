@@ -36,6 +36,22 @@ class LanSyncServer {
 
   final List<WebSocket> _wsClients = [];
   final Map<String, ({String nodeId, String hmacSecret})> _pairedTokens = {};
+  final Map<String, ({int failures, DateTime windowStart})>
+      _pairFailuresByIp = {};
+
+  static const int _maxPairFailuresPerWindow = 5;
+  static const Duration _pairFailureWindow = Duration(minutes: 5);
+
+  static bool _constantTimeEquals(String a, String b) {
+    final aBytes = utf8.encode(a);
+    final bBytes = utf8.encode(b);
+    if (aBytes.length != bBytes.length) return false;
+    var diff = 0;
+    for (var i = 0; i < aBytes.length; i++) {
+      diff |= aBytes[i] ^ bBytes[i];
+    }
+    return diff == 0;
+  }
 
   String? _activePin;
   DateTime? _pinExpiresAt;
@@ -193,21 +209,36 @@ class LanSyncServer {
   }
 
   bool _isAuthorized(HttpRequest req) {
-    final token = _extractBearerOrQueryToken(req);
+    final token = _extractBearerToken(req);
     if (token == null || token.isEmpty) return false;
     final hash = sha256.convert(utf8.encode(token)).toString();
     return _pairedTokens.containsKey(hash);
   }
 
-  String? _extractBearerOrQueryToken(HttpRequest req) {
+  String? _extractBearerToken(HttpRequest req) {
     final auth = req.headers.value(HttpHeaders.authorizationHeader);
     if (auth != null && auth.startsWith('Bearer ')) {
       return auth.substring(7).trim();
     }
-    return req.uri.queryParameters['token'];
+    return null;
   }
 
   Future<void> _handlePair(HttpRequest req) async {
+    final remoteIp = req.connectionInfo?.remoteAddress.address ?? 'unknown';
+    final now = DateTime.now();
+    final priorFailure = _pairFailuresByIp[remoteIp];
+    if (priorFailure != null) {
+      if (now.difference(priorFailure.windowStart) > _pairFailureWindow) {
+        _pairFailuresByIp.remove(remoteIp);
+      } else if (priorFailure.failures >= _maxPairFailuresPerWindow) {
+        req.response.statusCode = HttpStatus.tooManyRequests;
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode({'error': 'Too many failed pairing attempts'}));
+        await req.response.close();
+        return;
+      }
+    }
+
     final bodyStr = await utf8.decoder.bind(req).join();
     final body = Map<String, dynamic>.from(jsonDecode(bodyStr) as Map);
     final pin = body['pin']?.toString() ?? '';
@@ -217,12 +248,24 @@ class LanSyncServer {
     if (_activePin == null ||
         _pinExpiresAt == null ||
         DateTime.now().isAfter(_pinExpiresAt!) ||
-        pin != _activePin) {
+        !_constantTimeEquals(pin, _activePin!)) {
+      final prev = _pairFailuresByIp[remoteIp];
+      if (prev == null ||
+          now.difference(prev.windowStart) > _pairFailureWindow) {
+        _pairFailuresByIp[remoteIp] = (failures: 1, windowStart: now);
+      } else {
+        _pairFailuresByIp[remoteIp] = (
+          failures: prev.failures + 1,
+          windowStart: prev.windowStart,
+        );
+      }
       req.response.statusCode = HttpStatus.forbidden;
       req.response.write(jsonEncode({'error': 'Invalid or expired PIN'}));
       await req.response.close();
       return;
     }
+
+    _pairFailuresByIp.remove(remoteIp);
 
     try {
       await _licenseGuard?.assertCanPairLanNode(_pairedTokens.length);
@@ -293,21 +336,25 @@ class LanSyncServer {
 
   Future<void> _handlePostEvent(HttpRequest req) async {
     final bodyStr = await utf8.decoder.bind(req).join();
-    final token = _extractBearerOrQueryToken(req);
+    final token = _extractBearerToken(req);
     final tokenHash =
         token != null ? sha256.convert(utf8.encode(token)).toString() : '';
     final paired = _pairedTokens[tokenHash];
-    final sigHeader = req.headers.value('x-lan-signature');
-    if (paired != null && sigHeader != null && sigHeader.isNotEmpty) {
-      final expectedSig = Hmac(sha256, utf8.encode(paired.hmacSecret))
-          .convert(utf8.encode(bodyStr))
-          .toString();
-      if (sigHeader != expectedSig) {
-        req.response.statusCode = HttpStatus.unauthorized;
-        req.response.write(jsonEncode({'error': 'Invalid LAN HMAC signature'}));
-        await req.response.close();
-        return;
-      }
+    final sigHeader = req.headers.value('x-lan-signature')?.trim() ?? '';
+    if (paired == null || sigHeader.isEmpty) {
+      req.response.statusCode = HttpStatus.unauthorized;
+      req.response.write(jsonEncode({'error': 'Missing LAN HMAC signature'}));
+      await req.response.close();
+      return;
+    }
+    final expectedSig = Hmac(sha256, utf8.encode(paired.hmacSecret))
+        .convert(utf8.encode(bodyStr))
+        .toString();
+    if (!_constantTimeEquals(sigHeader, expectedSig)) {
+      req.response.statusCode = HttpStatus.unauthorized;
+      req.response.write(jsonEncode({'error': 'Invalid LAN HMAC signature'}));
+      await req.response.close();
+      return;
     }
 
     final event = Map<String, dynamic>.from(jsonDecode(bodyStr) as Map);

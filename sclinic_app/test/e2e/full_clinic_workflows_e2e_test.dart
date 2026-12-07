@@ -278,7 +278,10 @@ void main() {
 
       // 2. Book appointment -> verify conflict guard -> verify AnswerMachine reminder dispatch
       final slotStart = DateTime.now().add(const Duration(days: 2));
-      final monday = DateTime(2026, 12, 7, 11, 0); // Monday within seeded hours
+      final now = DateTime.now();
+      final daysUntilMonday = (DateTime.monday - now.weekday + 7) % 7;
+      final offsetDays = daysUntilMonday == 0 ? 7 : daysUntilMonday;
+      final monday = DateTime(now.year, now.month, now.day + offsetDays, 11, 0); // Next Monday within seeded hours
       final bookRes = await bookAppt(
         BookAppointmentInput(
           patientId: patient.id,

@@ -53,6 +53,7 @@ import '../services/backup_service.dart';
 import '../services/outbox_enqueuer.dart';
 import '../services/reminder_scheduler_service.dart';
 import '../services/reminder_template_engine.dart';
+import '../services/sclinic_crash_reporter.dart';
 import '../services/year_end_archive_service.dart';
 import '../updates/app_update_models.dart';
 import '../updates/app_update_service.dart';
@@ -69,12 +70,17 @@ Future<void> initDependencies({
   required LicenseManager licenseManager,
   required AppUpdateService updateService,
   StagedUpdateApplyResult? startupUpdateResult,
+  SClinicCrashReporter? crashReporter,
   String? activeDekHex,
   EdgeSecureStorage? edgeSecureStorage,
   FlutterSecureStorage? secureStorage,
   Dio? dio,
 }) async {
   await sl.reset(dispose: true);
+
+  sl.registerSingleton<SClinicCrashReporter>(
+    crashReporter ?? SClinicCrashReporter(),
+  );
 
   // Database & DAOs
   sl.registerSingleton<AppDatabase>(db);
