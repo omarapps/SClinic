@@ -82,6 +82,8 @@ class AppReleaseManifest extends Equatable {
     required this.releaseNotesAr,
     required this.releaseNotesEn,
     this.publishedAtUtc,
+    this.signatureEd25519,
+    this.signatureKeyId = 1,
   });
 
   final String product;
@@ -98,6 +100,11 @@ class AppReleaseManifest extends Equatable {
   final String releaseNotesAr;
   final String releaseNotesEn;
   final DateTime? publishedAtUtc;
+  final String? signatureEd25519;
+  final int signatureKeyId;
+
+  String get canonicalSigningPayload =>
+      'v1|$product|$platform|$version|$build|${sha256.toLowerCase()}|$downloadUrl';
 
   AppVersionInfo get versionInfo =>
       AppVersionInfo(version: version, build: build);
@@ -141,6 +148,11 @@ class AppReleaseManifest extends Equatable {
         ? sizeRaw
         : int.tryParse(sizeRaw?.toString() ?? '') ?? 0;
     final publishedRaw = json['published_at_utc']?.toString();
+    final sigRaw = json['signature_ed25519']?.toString().trim();
+    final keyIdRaw = json['signature_key_id'];
+    final keyId = keyIdRaw is int
+        ? keyIdRaw
+        : int.tryParse(keyIdRaw?.toString() ?? '') ?? 1;
 
     return AppReleaseManifest(
       product: (json['product'] ?? 'sclinic').toString().trim(),
@@ -159,6 +171,8 @@ class AppReleaseManifest extends Equatable {
       releaseNotesEn: (json['release_notes_en'] ?? '').toString().trim(),
       publishedAtUtc:
           publishedRaw != null ? DateTime.tryParse(publishedRaw)?.toUtc() : null,
+      signatureEd25519: (sigRaw == null || sigRaw.isEmpty) ? null : sigRaw,
+      signatureKeyId: keyId > 0 ? keyId : 1,
     );
   }
 
@@ -175,6 +189,8 @@ class AppReleaseManifest extends Equatable {
         downloadUrl,
         releaseNotesAr,
         releaseNotesEn,
+        signatureEd25519,
+        signatureKeyId,
       ];
 }
 

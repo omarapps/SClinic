@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:cryptography/cryptography.dart';
 import 'package:dio/dio.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
@@ -43,6 +44,8 @@ class AppUpdateService {
     bool Function()? isWindowsPlatform,
     String? installDirOverride,
     int maxApplyAttempts = defaultMaxApplyAttempts,
+    Map<int, String>? signingPublicKeysBase64,
+    bool? requireSignedManifest,
   })  : _dio = dio ?? Dio(),
         _manifestUrl = manifestUrl ?? defaultManifestUrl,
         _allowedDownloadHosts = allowedDownloadHosts ?? defaultAllowedHosts,
@@ -52,7 +55,25 @@ class AppUpdateService {
             detachedProcessLauncher ?? _defaultDetachedLauncher,
         _isWindowsPlatform = isWindowsPlatform ?? (() => Platform.isWindows),
         _installDirOverride = installDirOverride,
-        _maxApplyAttempts = maxApplyAttempts;
+        _maxApplyAttempts = maxApplyAttempts,
+        _signingPublicKeysBase64 =
+            signingPublicKeysBase64 ?? defaultSigningPublicKeysBase64,
+        _requireSignedManifest =
+            requireSignedManifest ?? _envRequireSignedManifest;
+
+  static const String _envUpdatePubKeyV1 = String.fromEnvironment(
+    'SCLINIC_UPDATE_PUBKEY_V1',
+    defaultValue: 'OTLqNxhPEN7WOQzlDsET4QIVEYP/cbRVKseC6MG9zac=',
+  );
+
+  static const bool _envRequireSignedManifest = bool.fromEnvironment(
+    'REQUIRE_SIGNED_MANIFEST',
+    defaultValue: false,
+  );
+
+  static Map<int, String> get defaultSigningPublicKeysBase64 => {
+        1: _envUpdatePubKeyV1,
+      };
 
   static const String defaultManifestUrl = String.fromEnvironment(
     'SCLINIC_UPDATE_MANIFEST_URL',
@@ -89,6 +110,9 @@ class AppUpdateService {
   final bool Function() _isWindowsPlatform;
   final String? _installDirOverride;
   final int _maxApplyAttempts;
+  final Map<int, String> _signingPublicKeysBase64;
+  final bool _requireSignedManifest;
+  final Ed25519 _ed25519 = Ed25519();
 
   static Future<void> _defaultDetachedLauncher(
     String executable,
@@ -301,6 +325,7 @@ class AppUpdateService {
     }
 
     _validateManifestForDownload(manifest);
+    await _verifyManifestSignature(manifest);
 
     final safeFilename = p.basename(manifest.filename);
     final finalInstallerPath = p.join(dir.path, safeFilename);
@@ -409,6 +434,51 @@ class AppUpdateService {
       );
     } on FormatException catch (e) {
       throw AppUpdateException(e.message);
+    }
+  }
+
+  Future<void> _verifyManifestSignature(AppReleaseManifest manifest) async {
+    final sigB64 = manifest.signatureEd25519?.trim() ?? '';
+    if (sigB64.isEmpty) {
+      if (_requireSignedManifest) {
+        throw const AppUpdateException(
+          'بيان التحديث غير موقّع رقمياً — تم رفض التحديث حفاظاً على الأمان.',
+        );
+      }
+      return;
+    }
+
+    final pubKeyB64 = _signingPublicKeysBase64[manifest.signatureKeyId]?.trim() ?? '';
+    if (pubKeyB64.isEmpty) {
+      throw const AppUpdateException(
+        'التوقيع الرقمي (Ed25519) لبيان التحديث غير صالح — تم إلغاء التحديث حفاظاً على الأمان.',
+      );
+    }
+
+    try {
+      final pubBytes = base64Decode(pubKeyB64);
+      final sigBytes = base64Decode(sigB64);
+      if (pubBytes.length != 32 || sigBytes.length != 64) {
+        throw const FormatException('Invalid Ed25519 key or signature length');
+      }
+      final valid = await _ed25519.verify(
+        utf8.encode(manifest.canonicalSigningPayload),
+        signature: Signature(
+          sigBytes,
+          publicKey: SimplePublicKey(pubBytes, type: KeyPairType.ed25519),
+        ),
+      );
+      if (!valid) {
+        throw const AppUpdateException(
+          'التوقيع الرقمي (Ed25519) لبيان التحديث غير صالح — تم إلغاء التحديث حفاظاً على الأمان.',
+        );
+      }
+    } on AppUpdateException {
+      rethrow;
+    } catch (_) {
+      throw const AppUpdateException(
+        'التوقيع الرقمي (Ed25519) لبيان التحديث غير صالح — تم إلغاء التحديث حفاظاً على الأمان.',
+      );
     }
   }
 
