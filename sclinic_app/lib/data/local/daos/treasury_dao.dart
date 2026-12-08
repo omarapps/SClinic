@@ -183,4 +183,25 @@ class TreasuryDao extends DatabaseAccessor<AppDatabase>
       ),
     );
   }
+
+  /// SUE-E710: edit consumable fields (name/unit/prices/stock) inline.
+  Future<void> updateConsumableItem(
+    int itemId,
+    ConsumableItemsCompanion entry,
+  ) async {
+    await (update(consumableItems)..where((i) => i.id.equals(itemId))).write(
+      entry.copyWith(updatedAt: Value(DateTime.now())),
+    );
+  }
+
+  /// SUE-E710: soft-delete (list filters deletedAt/isActive already).
+  Future<void> softDeleteConsumableItem(int itemId) async {
+    await (update(consumableItems)..where((i) => i.id.equals(itemId))).write(
+      ConsumableItemsCompanion(
+        deletedAt: Value(DateTime.now()),
+        isActive: const Value(false),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
 }

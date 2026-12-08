@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -173,6 +174,201 @@ class _ExpensesConsumablesScreenState extends State<ExpensesConsumablesScreen> {
     await _load();
   }
 
+  /// SUE-A3C6: dispense via a visible dialog (quantity + confirmation +
+  /// success/error feedback) instead of a silent inline issue.
+  Future<void> _issueDialog(ConsumableItem item) async {
+    final qtyCtrl = TextEditingController(text: '1');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('صرف: ${item.nameAr}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('الرصيد الحالي: ${item.stockOnHand} ${item.unitName}'),
+            const SizedBox(height: 10),
+            TextField(
+              controller: qtyCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'الكمية المصرَف بها *'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('تأكيد الصرف'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final qty = int.tryParse(qtyCtrl.text.trim()) ?? 0;
+    if (qty <= 0 || qty > item.stockOnHand) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('الكمية يجب أن تكون بين ١ و ${item.stockOnHand}'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+      return;
+    }
+    try {
+      await widget.issueConsumable(
+        itemId: item.id,
+        quantity: qty,
+        issuedByUserId: widget.actorUserId,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم صرف $qty ${item.unitName} من ${item.nameAr}')),
+      );
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red.shade700),
+      );
+    }
+  }
+
+  /// SUE-E710: edit name/unit/prices and adjust stock, with feedback.
+  Future<void> _editItemDialog(ConsumableItem item) async {
+    final nameCtrl = TextEditingController(text: item.nameAr);
+    final unitCtrl = TextEditingController(text: item.unitName);
+    final costCtrl = TextEditingController(text: (item.costPriceMinor ~/ 100).toString());
+    final saleCtrl = TextEditingController(text: (item.salePriceMinor ~/ 100).toString());
+    final stockCtrl = TextEditingController(text: item.stockOnHand.toString());
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('تعديل: ${item.nameAr}'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'الاسم *'),
+              ),
+              TextField(
+                controller: unitCtrl,
+                decoration: const InputDecoration(labelText: 'الوحدة'),
+              ),
+              TextField(
+                controller: costCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'التكلفة (ج.م)'),
+              ),
+              TextField(
+                controller: saleCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'سعر البيع (ج.م)'),
+              ),
+              TextField(
+                controller: stockCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'الرصيد'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final name = nameCtrl.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('الاسم مطلوب'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+      return;
+    }
+    try {
+      await widget.treasuryDao.updateConsumableItem(
+        item.id,
+        ConsumableItemsCompanion(
+          nameAr: Value(name),
+          unitName: Value(unitCtrl.text.trim().isEmpty ? item.unitName : unitCtrl.text.trim()),
+          costPriceMinor: Value((int.tryParse(costCtrl.text.trim()) ?? item.costPriceMinor ~/ 100) * 100),
+          salePriceMinor: Value((int.tryParse(saleCtrl.text.trim()) ?? item.salePriceMinor ~/ 100) * 100),
+          stockOnHand: Value(int.tryParse(stockCtrl.text.trim()) ?? item.stockOnHand),
+        ),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم حفظ تعديلات ${item.nameAr}')),
+      );
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red.shade700),
+      );
+    }
+  }
+
+  /// SUE-E710: delete only zero-stock items, with confirmation.
+  Future<void> _confirmDelete(ConsumableItem item) async {
+    if (item.stockOnHand > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('لا يمكن حذف ${item.nameAr}: الرصيد ${item.stockOnHand} — صفّر الرصيد أولاً'),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تأكيد الحذف'),
+        content: Text('حذف "${item.nameAr}" نهائياً من القائمة؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await widget.treasuryDao.softDeleteConsumableItem(item.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم حذف ${item.nameAr}')),
+      );
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red.shade700),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -205,20 +401,29 @@ class _ExpensesConsumablesScreenState extends State<ExpensesConsumablesScreen> {
                   child: ListTile(
                     title: Text(item.nameAr),
                     subtitle: Text(
-                      'الرصيد: ${item.stockOnHand} ${item.unitName} • تكلفة: ${ArabicLabels.egp(item.costPriceMinor)}',
+                      'الرصيد: ${item.stockOnHand} ${item.unitName} • تكلفة: ${ArabicLabels.egp(item.costPriceMinor)}'
+                      '${item.stockOnHand <= 0 ? ' — الرصيد صفر: أضف كمية من "تعديل" أولاً' : ''}',
                     ),
-                    trailing: OutlinedButton(
-                      onPressed: item.stockOnHand > 0
-                          ? () async {
-                              await widget.issueConsumable(
-                                itemId: item.id,
-                                quantity: 1,
-                                issuedByUserId: widget.actorUserId,
-                              );
-                              await _load();
-                            }
-                          : null,
-                      child: const Text('صرف 1'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        OutlinedButton(
+                          onPressed: item.stockOnHand > 0
+                              ? () => _issueDialog(item)
+                              : null,
+                          child: const Text('صرف…'),
+                        ),
+                        PopupMenuButton<String>(
+                          onSelected: (action) {
+                            if (action == 'edit') _editItemDialog(item);
+                            if (action == 'delete') _confirmDelete(item);
+                          },
+                          itemBuilder: (ctx) => const [
+                            PopupMenuItem(value: 'edit', child: Text('تعديل / تعديل الرصيد')),
+                            PopupMenuItem(value: 'delete', child: Text('حذف')),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 );
