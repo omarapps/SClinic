@@ -6,10 +6,11 @@ import 'package:crypto/crypto.dart';
 import 'hardware_fingerprint_service.dart';
 import 'license_models.dart';
 
-/// Encodes and verifies 25-character manual offline activation codes
+/// Verifies 25-character manual offline activation codes
 /// (`SXXXX-XXXXX-XXXXX-XXXXX-XXXXX`) bound to the single canonical motherboard ID.
 ///
-/// Byte-for-byte compatible with PHP `ShortActivationCodeService`.
+/// Byte-for-byte compatible with server-side PHP `ShortActivationCodeService`.
+/// Code minting lives strictly server-side; clients are verify-only (`F-02`).
 class ShortActivationCodeCodec {
   ShortActivationCodeCodec({String? secret})
       : _secret = (secret ?? _envSecret).trim();
@@ -33,18 +34,6 @@ class ShortActivationCodeCodec {
     6: LicenseEdition.standard,
     7: LicenseEdition.pro,
     8: LicenseEdition.enterprise,
-  };
-
-  static const Map<LicenseEdition, int> _editionToCode = {
-    LicenseEdition.trial: 0,
-    LicenseEdition.singleLocal: 1,
-    LicenseEdition.multiLocal: 2,
-    LicenseEdition.cloud: 3,
-    LicenseEdition.limited: 4,
-    LicenseEdition.readOnly: 5,
-    LicenseEdition.standard: 6,
-    LicenseEdition.pro: 7,
-    LicenseEdition.enterprise: 8,
   };
 
   final String _secret;
@@ -89,47 +78,6 @@ class ShortActivationCodeCodec {
     if (norm.length != 25) return norm;
     return '${norm.substring(0, 5)}-${norm.substring(5, 10)}-'
         '${norm.substring(10, 15)}-${norm.substring(15, 20)}-${norm.substring(20, 25)}';
-  }
-
-  /// Helper primarily for unit tests & cross-language vector verification.
-  String encode({
-    required String canonicalMbId,
-    required LicenseEdition edition,
-    required int maxLanNodes,
-    required DateTime issuedAtUtc,
-    DateTime? expiresAtUtc,
-    required bool allowCloudSync,
-    int? offlineGraceDays,
-  }) {
-    if (_secret.isEmpty) {
-      throw StateError('SCLINIC_SHORT_CODE_SECRET is not configured.');
-    }
-    final mb = canonicalMbId.trim().toLowerCase();
-    final editionCode = _editionToCode[edition] ?? 1;
-    final lan = maxLanNodes.clamp(0, 255);
-    final issuedDay = _toEpochDay(issuedAtUtc);
-    final expiryDay =
-        expiresAtUtc != null ? _toEpochDay(expiresAtUtc).clamp(1, 65535) : 0;
-    final grace =
-        offlineGraceDays != null ? offlineGraceDays.clamp(1, 127) : 0;
-    final flagsByte = (allowCloudSync ? 0x80 : 0x00) | grace;
-
-    final header = Uint8List(7);
-    header[0] = ((formatVersion & 0x0F) << 4) | (editionCode & 0x0F);
-    header[1] = lan;
-    header[2] = (issuedDay >> 8) & 0xFF;
-    header[3] = issuedDay & 0xFF;
-    header[4] = (expiryDay >> 8) & 0xFF;
-    header[5] = expiryDay & 0xFF;
-    header[6] = flagsByte;
-
-    final mac8 = _computeMac8(mb, header);
-    final raw15 = Uint8List(15)
-      ..setRange(0, 7, header)
-      ..setRange(7, 15, mac8);
-
-    final encoded24 = _encodeCrockfordBase32(raw15);
-    return normalizeFormatted('S$encoded24');
   }
 
   /// Verifies the 8-byte HMAC-SHA256 against [currentHardware]'s canonical
@@ -219,14 +167,6 @@ class ShortActivationCodeCodec {
     return Uint8List.fromList(digest.sublist(0, 8));
   }
 
-  static int _toEpochDay(DateTime dt) {
-    final utc = dt.toUtc();
-    final diffSeconds =
-        (utc.millisecondsSinceEpoch - _epochUtc.millisecondsSinceEpoch) ~/ 1000;
-    final days = (diffSeconds / 86400).floor();
-    return days.clamp(0, 65535);
-  }
-
   static String _normalizeRaw(String raw) {
     final stripped =
         raw.trim().toUpperCase().replaceAll(RegExp(r'[\s\-]+'), '');
@@ -238,24 +178,6 @@ class ShortActivationCodeCodec {
         .replaceAll('I', '1')
         .replaceAll('L', '1');
     return '$head$tail';
-  }
-
-  static String _encodeCrockfordBase32(Uint8List bytes) {
-    final out = StringBuffer();
-    var buffer = 0;
-    var bitsLeft = 0;
-    for (final b in bytes) {
-      buffer = (buffer << 8) | b;
-      bitsLeft += 8;
-      while (bitsLeft >= 5) {
-        bitsLeft -= 5;
-        out.write(_alphabet[(buffer >> bitsLeft) & 0x1F]);
-      }
-    }
-    if (bitsLeft > 0) {
-      out.write(_alphabet[(buffer << (5 - bitsLeft)) & 0x1F]);
-    }
-    return out.toString();
   }
 
   static Uint8List? _decodeCrockfordBase32(String encoded) {

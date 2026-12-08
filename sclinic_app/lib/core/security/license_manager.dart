@@ -1,6 +1,7 @@
 ﻿// ignore_for_file: prefer_initializing_formals
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
@@ -533,7 +534,7 @@ class LicenseManager {
 
     Future<void> tryParse(String? raw) async {
       if (raw == null || raw.trim().isEmpty) return;
-      final epoch = _verifyAutoTrialRecord(raw.trim(), hw);
+      final epoch = await _verifyAutoTrialRecord(raw.trim(), hw);
       if (epoch != null && epoch > 0) {
         candidates.add(epoch);
       }
@@ -571,7 +572,7 @@ class LicenseManager {
     DateTime startedAtUtc,
   ) async {
     final epoch = startedAtUtc.toUtc().millisecondsSinceEpoch ~/ 1000;
-    final encoded = _encodeAutoTrialRecord(epoch, hw);
+    final encoded = await _encodeAutoTrialRecord(epoch, hw);
 
     try {
       if (!await _localAutoTrialFile.parent.exists()) {
@@ -595,22 +596,71 @@ class LicenseManager {
     } catch (_) {}
   }
 
-  String _encodeAutoTrialRecord(int startEpoch, HardwareSnapshot hw) {
+  Uint8List _autoTrialEntropy(HardwareSnapshot hw) =>
+      Uint8List.fromList(utf8.encode('$_autoTrialPepper:${hw.primaryFingerprint}'));
+
+  Future<String> _encodeAutoTrialRecord(
+    int startEpoch,
+    HardwareSnapshot hw,
+  ) async {
+    if (_bridge != null) {
+      try {
+        final payloadBytes = Uint8List.fromList(
+          utf8.encode(
+            jsonEncode({
+              'v': 2,
+              'start_ts': startEpoch,
+              'hw': hw.primaryFingerprint,
+            }),
+          ),
+        );
+        final sealed = await _bridge.dpapiProtect(
+          data: payloadBytes,
+          entropy: _autoTrialEntropy(hw),
+        );
+        return jsonEncode({'v': 2, 'sealed': sealed});
+      } catch (_) {}
+    }
     final mac = _computeAutoTrialMac(startEpoch, hw);
     return jsonEncode({'v': 1, 'start_ts': startEpoch, 'mac': mac});
   }
 
-  int? _verifyAutoTrialRecord(String raw, HardwareSnapshot hw) {
+  Future<int?> _verifyAutoTrialRecord(String raw, HardwareSnapshot hw) async {
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final version = (decoded['v'] as num?)?.toInt() ?? 1;
+      if (version == 2) {
+        if (_bridge == null) return null;
+        final sealed = decoded['sealed']?.toString() ?? '';
+        if (sealed.isEmpty) return null;
+        final plainBytes = await _bridge.dpapiUnprotect(
+          protectedBase64: sealed,
+          entropy: _autoTrialEntropy(hw),
+        );
+        final inner = Map<String, dynamic>.from(
+          jsonDecode(utf8.decode(plainBytes)) as Map,
+        );
+        if ((inner['v'] as num?)?.toInt() != 2) return null;
+        if (inner['hw']?.toString() != hw.primaryFingerprint) return null;
+        return (inner['start_ts'] as num?)?.toInt();
+      }
       final startTs = (decoded['start_ts'] as num?)?.toInt();
       final mac = decoded['mac']?.toString();
       if (startTs == null || mac == null || mac.isEmpty) return null;
       final expected = _computeAutoTrialMac(startTs, hw);
-      return mac == expected ? startTs : null;
+      return _constantTimeEquals(mac, expected) ? startTs : null;
     } catch (_) {
       return null;
     }
+  }
+
+  static bool _constantTimeEquals(String a, String b) {
+    if (a.length != b.length || a.isEmpty) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+    }
+    return diff == 0;
   }
 
   Future<bool> needsTrialOnboarding() async {

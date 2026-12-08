@@ -1,6 +1,7 @@
 ﻿// ignore_for_file: prefer_initializing_formals
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
@@ -68,7 +69,7 @@ class MonotonicClockGuard {
     if (syncDao != null) {
       final rawDb = await syncDao.getSyncState(_syncStateKey);
       if (rawDb != null && rawDb.isNotEmpty) {
-        final parsed = _parseAndVerify(rawDb, hw);
+        final parsed = await _parseAndVerify(rawDb, hw);
         if (parsed == null) {
           corruptedSources.add('database');
         } else {
@@ -81,7 +82,7 @@ class MonotonicClockGuard {
     try {
       final rawReg = await _bridge.readRegistryAnchor(_registryValueName);
       if (rawReg != null && rawReg.isNotEmpty) {
-        final parsed = _parseAndVerify(rawReg, hw);
+        final parsed = await _parseAndVerify(rawReg, hw);
         if (parsed == null) {
           corruptedSources.add('registry');
         } else {
@@ -98,7 +99,7 @@ class MonotonicClockGuard {
       try {
         final rawExt = (await extFile.readAsString()).trim();
         if (rawExt.isNotEmpty) {
-          final parsed = _parseAndVerify(rawExt, hw);
+          final parsed = await _parseAndVerify(rawExt, hw);
           if (parsed == null) {
             corruptedSources.add('programdata');
           } else {
@@ -191,7 +192,7 @@ class MonotonicClockGuard {
     SyncDao? syncDao,
     required int maxSeenEpoch,
   }) async {
-    final encoded = _encodeSigned(maxSeenEpoch, hw);
+    final encoded = await _encodeSigned(maxSeenEpoch, hw);
     if (syncDao != null) {
       await syncDao.setSyncState(_syncStateKey, encoded);
     }
@@ -211,18 +212,55 @@ class MonotonicClockGuard {
     }
   }
 
-  String _encodeSigned(int maxSeenEpoch, HardwareSnapshot hw) {
-    final mac = _computeMac(maxSeenEpoch, hw);
-    return jsonEncode({
-      'v': 1,
-      'ts': maxSeenEpoch,
-      'mac': mac,
-    });
+  Uint8List _anchorEntropy(HardwareSnapshot hw) =>
+      Uint8List.fromList(utf8.encode('${hw.primaryFingerprint}|$_macPepper'));
+
+  Future<String> _encodeSigned(int maxSeenEpoch, HardwareSnapshot hw) async {
+    try {
+      final payloadBytes = Uint8List.fromList(
+        utf8.encode(
+          jsonEncode({
+            'v': 2,
+            'ts': maxSeenEpoch,
+            'hw': hw.primaryFingerprint,
+          }),
+        ),
+      );
+      final sealed = await _bridge.dpapiProtect(
+        data: payloadBytes,
+        entropy: _anchorEntropy(hw),
+      );
+      return jsonEncode({'v': 2, 'sealed': sealed});
+    } catch (_) {
+      final mac = _computeMac(maxSeenEpoch, hw);
+      return jsonEncode({
+        'v': 1,
+        'ts': maxSeenEpoch,
+        'mac': mac,
+      });
+    }
   }
 
-  _AnchorRecord? _parseAndVerify(String raw, HardwareSnapshot hw) {
+  Future<_AnchorRecord?> _parseAndVerify(String raw, HardwareSnapshot hw) async {
     try {
       final map = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      final version = (map['v'] as num?)?.toInt() ?? 1;
+      if (version == 2) {
+        final sealed = map['sealed']?.toString() ?? '';
+        if (sealed.isEmpty) return null;
+        final plainBytes = await _bridge.dpapiUnprotect(
+          protectedBase64: sealed,
+          entropy: _anchorEntropy(hw),
+        );
+        final inner = Map<String, dynamic>.from(
+          jsonDecode(utf8.decode(plainBytes)) as Map,
+        );
+        if ((inner['v'] as num?)?.toInt() != 2) return null;
+        if (inner['hw']?.toString() != hw.primaryFingerprint) return null;
+        final ts = (inner['ts'] as num).toInt();
+        return _AnchorRecord(maxSeenUtcEpoch: ts);
+      }
+
       final ts = (map['ts'] as num).toInt();
       final mac = map['mac']?.toString() ?? '';
       final expected = _computeMac(ts, hw);
