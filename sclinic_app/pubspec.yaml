@@ -1,7 +1,7 @@
 name: sclinic_app
 description: "SClinic — Offline-First Dental Clinic & Booking ERP"
 publish_to: 'none'
-version: 1.0.0+2
+version: 1.0.0+3
 
 environment:
   sdk: ^3.12.2
