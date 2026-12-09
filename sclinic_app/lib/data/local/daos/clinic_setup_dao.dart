@@ -121,6 +121,29 @@ class ClinicSetupDao extends DatabaseAccessor<AppDatabase>
     await (update(services)..where((s) => s.id.equals(id))).write(entry);
   }
 
+  /// Soft-delete (SUE-F494): keeps referential integrity with plans/visits.
+  Future<void> softDeleteService(int id) async {
+    await (update(services)..where((s) => s.id.equals(id))).write(
+      ServicesCompanion(
+        isActive: const Value(false),
+        deletedAt: Value(DateTime.now()),
+        isSynced: const Value(false),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  Future<void> restoreService(int id) async {
+    await (update(services)..where((s) => s.id.equals(id))).write(
+      ServicesCompanion(
+        isActive: const Value(true),
+        deletedAt: const Value(null),
+        isSynced: const Value(false),
+        updatedAt: Value(DateTime.now()),
+      ),
+    );
+  }
+
   // --- Provider Schedules & Exceptions ---
   Future<List<ProviderSchedule>> getSchedulesForProvider(
     int providerId, {

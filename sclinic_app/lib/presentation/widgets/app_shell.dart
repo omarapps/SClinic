@@ -105,6 +105,12 @@ class AppShell extends StatelessWidget {
           icon: Icons.design_services_outlined,
           requiredCaps: [AppCapability.manageClinicSetup],
         ),
+        _NavItem(
+          route: AppRoutes.setupSchedules,
+          label: 'جداول عمل الأطباء',
+          icon: Icons.schedule_outlined,
+          requiredCaps: [AppCapability.manageClinicSetup],
+        ),
       ],
     ),
     _NavSection(

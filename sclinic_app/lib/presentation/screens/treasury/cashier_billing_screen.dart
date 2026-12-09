@@ -247,6 +247,148 @@ class _CashierBillingScreenState extends State<CashierBillingScreen> {
     }
   }
 
+  Future<void> _openReceiptDialog(ClinicTransaction tx) async {
+    final pat = tx.patientId == null
+        ? null
+        : await widget.clinicalDao.getPatientById(tx.patientId!);
+    final provName = _providers
+        .where((p) => p.id == tx.providerId)
+        .map((p) => p.nameAr)
+        .firstOrNull;
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('تفاصيل الإيصال ${tx.receiptNumber}'),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (tx.isVoided)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      '⚠️ هذا الإيصال ملغى (Void) — لا يؤثر على الأرصدة',
+                      style: TextStyle(
+                        color: Colors.red.shade700,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                Text('البند: ${ArabicLabels.transactionCategory(tx.category)}'),
+                Text('الاتجاه: ${tx.direction == 'in' ? 'قبض (داخل)' : 'صرف (خارج)'}'),
+                Text('المريض: ${pat?.nameAr ?? '—'}'),
+                Text('الطبيب: ${provName ?? 'إيراد عام للعيادة'}'),
+                Text('طريقة الدفع: ${ArabicLabels.paymentMethod(tx.paymentMethod)}'),
+                const Divider(),
+                Text('الإجمالي: ${ArabicLabels.egp(tx.grossAmountMinor)}'),
+                Text('الخصم: ${ArabicLabels.egp(tx.discountMinor)}'),
+                if (tx.labFeeMinor > 0) Text('معمل: ${ArabicLabels.egp(tx.labFeeMinor)}'),
+                Text(
+                  'الصافي: ${ArabicLabels.egp(tx.netAmountMinor)}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                Text('حصة العيادة: ${ArabicLabels.egp(tx.clinicShareMinor)}'),
+                Text('حصة الطبيب: ${ArabicLabels.egp(tx.doctorShareMinor)}'),
+                if (tx.referenceNumber?.isNotEmpty == true)
+                  Text('مرجع: ${tx.referenceNumber}'),
+                if (tx.notes?.isNotEmpty == true) Text('ملاحظات: ${tx.notes}'),
+                const SizedBox(height: 4),
+                Text(
+                  'تاريخ الحركة: ${tx.createdAt.toLocal().toString().substring(0, 19)}',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          if (!tx.isVoided)
+            TextButton.icon(
+              icon: const Icon(Icons.block),
+              label: const Text('إلغاء الإيصال (Void)'),
+              onPressed: () {
+                Navigator.pop(ctx);
+                _confirmVoid(tx);
+              },
+            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إغلاق'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmVoid(ClinicTransaction tx) async {
+    final reasonCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('إلغاء الإيصال ${tx.receiptNumber}'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'سيتم إنشاء حركة عكسية تلقائياً (Void Reversal) وتعليم الإيصال '
+                'كملغى مع بقاء السجل الحفظي. الإجراء يتطلب صلاحية إلغاء الإيصالات.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'سبب الإلغاء *',
+                ),
+                maxLines: 2,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('رجوع'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('تأكيد الإلغاء'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await widget.voidTransaction(
+        actorUserId: widget.actorUserId,
+        transactionUuid: tx.uuid,
+        reason: reasonCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('تم إلغاء الإيصال ${tx.receiptNumber} وإنشاء الحركة العكسية'),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -277,9 +419,19 @@ class _CashierBillingScreenState extends State<CashierBillingScreen> {
                   itemBuilder: (ctx, i) {
                     final tx = _shiftTxs[i];
                     return Card(
+                      color: tx.isVoided
+                          ? Theme.of(context).disabledColor.withValues(alpha: 0.08)
+                          : null,
                       child: ListTile(
+                        onTap: () => _openReceiptDialog(tx),
                         title: Text(
-                          '${tx.receiptNumber} — ${ArabicLabels.transactionCategory(tx.category)}',
+                          '${tx.receiptNumber} — ${ArabicLabels.transactionCategory(tx.category)}${tx.isVoided ? ' — ملغاة' : ''}',
+                          style: tx.isVoided
+                              ? const TextStyle(
+                                  color: Colors.grey,
+                                  decoration: TextDecoration.lineThrough,
+                                )
+                              : null,
                         ),
                         subtitle: Text(
                           '${ArabicLabels.paymentMethod(tx.paymentMethod)} • عيادة: ${ArabicLabels.egp(tx.clinicShareMinor)} • طبيب: ${ArabicLabels.egp(tx.doctorShareMinor)}',
@@ -292,6 +444,20 @@ class _CashierBillingScreenState extends State<CashierBillingScreen> {
                               ArabicLabels.egp(tx.netAmountMinor),
                               style: const TextStyle(fontWeight: FontWeight.bold),
                             ),
+                            IconButton(
+                              tooltip: 'تفاصيل الإيصال',
+                              icon: const Icon(Icons.receipt_long_outlined),
+                              onPressed: () => _openReceiptDialog(tx),
+                            ),
+                            if (!tx.isVoided)
+                              IconButton(
+                                tooltip: 'إلغاء الإيصال (Void)',
+                                icon: Icon(
+                                  Icons.block,
+                                  color: Colors.red.shade700,
+                                ),
+                                onPressed: () => _confirmVoid(tx),
+                              ),
                             IconButton(
                               tooltip: 'طباعة إيصال',
                               icon: const Icon(Icons.print),

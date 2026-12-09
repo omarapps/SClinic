@@ -196,6 +196,33 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
     await _load();
   }
 
+  Future<void> _confirmDelete(Service s) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف الخدمة'),
+        content: Text(
+          'سيتم تعطيل الخدمة "${s.nameAr}" وإخفاؤها من القوائم دون حذف سجلها '
+          'الحفظي (لحماية الخطط والزيارات المرتبطة بها). هل تريد المتابعة؟',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await widget.setupDao.softDeleteService(s.id);
+    await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _services.where((s) {
@@ -239,15 +266,46 @@ class _ServicesCatalogScreenState extends State<ServicesCatalogScreen> {
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (ctx, i) {
                       final s = filtered[i];
+                      final inactive = !s.isActive;
                       return Card(
+                        color: inactive ? Theme.of(context).disabledColor.withValues(alpha: 0.08) : null,
                         child: ListTile(
-                          title: Text('${s.nameAr} (${s.code})'),
+                          title: Text(
+                            '${s.nameAr} (${s.code})${inactive ? ' — معطلة' : ''}',
+                            style: inactive
+                                ? const TextStyle(color: Colors.grey)
+                                : null,
+                          ),
                           subtitle: Text(
                             '${ArabicLabels.specialty(s.specialty)} • ${s.defaultDurationMin} دقيقة • السعر: ${ArabicLabels.egp(s.defaultFeeMinor)}${s.defaultLabFeeMinor > 0 ? ' • معمل: ${ArabicLabels.egp(s.defaultLabFeeMinor)}' : ''}',
                           ),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => _openEditor(s),
+                          trailing: Wrap(
+                            spacing: 4,
+                            children: [
+                              IconButton(
+                                tooltip: 'تعديل الخدمة',
+                                icon: const Icon(Icons.edit_outlined),
+                                onPressed: () => _openEditor(s),
+                              ),
+                              if (inactive)
+                                IconButton(
+                                  tooltip: 'إعادة تنشيط الخدمة',
+                                  icon: const Icon(Icons.restore),
+                                  onPressed: () async {
+                                    await widget.setupDao.restoreService(s.id);
+                                    await _load();
+                                  },
+                                )
+                              else
+                                IconButton(
+                                  tooltip: 'حذف الخدمة',
+                                  icon: Icon(
+                                    Icons.delete_outline,
+                                    color: Colors.red.shade700,
+                                  ),
+                                  onPressed: () => _confirmDelete(s),
+                                ),
+                            ],
                           ),
                         ),
                       );

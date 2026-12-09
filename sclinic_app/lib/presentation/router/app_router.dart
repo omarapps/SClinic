@@ -54,6 +54,7 @@ import '../screens/settings/printer_settings_screen.dart';
 import '../screens/settings/system_settings_hub_screen.dart';
 import '../screens/settings/users_cashboxes_screen.dart';
 import '../screens/setup/chairs_management_screen.dart';
+import '../screens/setup/provider_schedules_screen.dart';
 import '../screens/setup/providers_management_screen.dart';
 import '../screens/setup/services_catalog_screen.dart';
 import '../screens/treasury/cashier_billing_screen.dart';
@@ -308,6 +309,11 @@ GoRouter buildAppRouter({
             path: AppRoutes.setupServices,
             builder: (context, state) =>
                 ServicesCatalogScreen(setupDao: sl<ClinicSetupDao>()),
+          ),
+          GoRoute(
+            path: AppRoutes.setupSchedules,
+            builder: (context, state) =>
+                ProviderSchedulesScreen(setupDao: sl<ClinicSetupDao>()),
           ),
           GoRoute(
             path: AppRoutes.cloud,

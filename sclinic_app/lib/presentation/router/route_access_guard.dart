@@ -27,6 +27,7 @@ abstract final class AppRoutes {
   static const String setupProviders = '/setup/providers';
   static const String setupChairs = '/setup/chairs';
   static const String setupServices = '/setup/services';
+  static const String setupSchedules = '/setup/schedules';
 
   static const String cloud = '/cloud';
 
@@ -165,6 +166,7 @@ class RouteAccessGuard {
     if (normalized == AppRoutes.setupProviders ||
         normalized == AppRoutes.setupChairs ||
         normalized == AppRoutes.setupServices ||
+        normalized == AppRoutes.setupSchedules ||
         normalized == AppRoutes.onboarding) {
       return const [AppCapability.manageClinicSetup];
     }
