@@ -8,6 +8,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
 import 'package:sbs_edge_sync/sbs_edge_sync.dart';
+import 'package:sbs_erp_security/sbs_erp_security.dart'
+    show WindowsTlsHttpOverrides;
 import 'package:sbs_erp_ui/sbs_erp_ui.dart';
 
 import 'core/di/injection_container.dart';
@@ -35,6 +37,7 @@ import 'presentation/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  WindowsTlsHttpOverrides.install();
 
   final crashReporter = SClinicCrashReporter();
   FlutterError.onError = (details) {
