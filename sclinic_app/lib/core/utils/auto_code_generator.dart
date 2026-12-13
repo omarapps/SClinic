@@ -1,20 +1,8 @@
-import 'dart:math';
+import 'package:sbs_erp_utils/sbs_erp_utils.dart';
 
 /// Generates collision-resistant automatic internal codes (`PAT-`, `PLN-`, `DR-`, etc.).
 abstract final class AutoCodeGenerator {
-  static int _counter = 0;
-  static final Random _rng = Random();
-
-  static String next(String prefix) {
-    _counter = (_counter + 1) % 1000;
-    final now = DateTime.now();
-    final timePart =
-        ((now.millisecondsSinceEpoch ~/ 100) % 100000).toString().padLeft(5, '0');
-    final suffix = ((_counter * 10 + _rng.nextInt(10)) % 1000)
-        .toString()
-        .padLeft(3, '0');
-    return '${prefix.toUpperCase()}-$timePart$suffix';
-  }
+  static String next(String prefix) => SbsAutoCodeGenerator.next(prefix);
 
   static String patientCode() => next('PAT');
   static String planCode() => next('PLN');

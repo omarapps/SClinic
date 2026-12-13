@@ -991,6 +991,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  sbs_erp_utils:
+    dependency: "direct main"
+    description:
+      path: "../../packages/sbs_erp_packages/sbs_erp_utils"
+      relative: true
+    source: path
+    version: "1.0.0"
   shared_preferences:
     dependency: transitive
     description:
