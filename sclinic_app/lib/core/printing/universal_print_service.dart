@@ -1,17 +1,11 @@
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
-import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' hide TextDirection;
-import 'package:path/path.dart' as p;
 import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:sbs_erp_printing/sbs_erp_printing.dart';
 
 import '../utils/app_storage_dir.dart';
-import 'print_config_service.dart';
 import 'thermal_receipt_printer.dart';
 
 class PrintableReportData {
@@ -32,45 +26,35 @@ class PrintableReportData {
   final List<String> tableHeaders;
   final List<List<String>> tableRows;
   final String? footerNote;
+
+  SbsPrintableReportData toShared() => SbsPrintableReportData(
+        headerName: clinicName,
+        reportTitle: reportTitle,
+        generatedAt: generatedAt,
+        summaryRows: summaryRows,
+        tableHeaders: tableHeaders,
+        tableRows: tableRows,
+        footerNote: footerNote,
+      );
 }
 
 class UniversalPrintService {
-  UniversalPrintService({ThermalReceiptPrinter? thermalPrinter})
-      : _thermalPrinter = thermalPrinter ?? const ThermalReceiptPrinter();
+  UniversalPrintService({
+    ThermalReceiptPrinter? thermalPrinter,
+    SbsUniversalPrintService? sharedService,
+  })  : _thermalPrinter = thermalPrinter ?? const ThermalReceiptPrinter(),
+        _shared = sharedService ?? const SbsUniversalPrintService();
 
   final ThermalReceiptPrinter _thermalPrinter;
+  final SbsUniversalPrintService _shared;
 
-  static PdfPageFormat toPdfPageFormat(PrintPaperSize size) {
-    return switch (size) {
-      PrintPaperSize.thermal80 => PdfPageFormat.roll80,
-      PrintPaperSize.thermal58 => const PdfPageFormat(
-          58 * PdfPageFormat.mm,
-          double.infinity,
-          marginAll: 2 * PdfPageFormat.mm,
-        ),
-      PrintPaperSize.a5 => PdfPageFormat.a5,
-      PrintPaperSize.a4 => PdfPageFormat.a4,
-      PrintPaperSize.letter => PdfPageFormat.letter,
-    };
-  }
+  static PdfPageFormat toPdfPageFormat(PrintPaperSize size) =>
+      SbsUniversalPrintService.toPdfPageFormat(size);
 
-  static int canvasWidthFor(PrintPaperSize size) {
-    return switch (size) {
-      PrintPaperSize.thermal58 => 384,
-      PrintPaperSize.thermal80 => 576,
-      PrintPaperSize.a5 => 900,
-      PrintPaperSize.a4 => 1240,
-      PrintPaperSize.letter => 1240,
-    };
-  }
+  static int canvasWidthFor(PrintPaperSize size) =>
+      SbsUniversalPrintService.canvasWidthFor(size);
 
-  Future<List<Printer>> listWindowsPrinters() async {
-    try {
-      return await Printing.listPrinters();
-    } catch (_) {
-      return const [];
-    }
-  }
+  Future<List<Printer>> listWindowsPrinters() => _shared.listWindowsPrinters();
 
   Future<Uint8List> rasterizeReceipt(
     ThermalReceiptData data, {
@@ -85,134 +69,40 @@ class UniversalPrintService {
   Future<Uint8List> rasterizeReport(
     PrintableReportData report, {
     required PrintPaperSize paperSize,
-  }) async {
-    final widthPx = canvasWidthFor(paperSize);
-    final isThermal = paperSize.isThermal;
-    final padding = isThermal ? 16.0 : 40.0;
-    final titleFont = isThermal ? 24.0 : 34.0;
-    final subtitleFont = isThermal ? 18.0 : 24.0;
-    final bodyFont = isThermal ? 17.0 : 22.0;
-    final rowHeight = isThermal ? 32.0 : 42.0;
-
-    final lines = <_ReportLine>[
-      _ReportLine(report.clinicName, isHeader: true, fontSize: titleFont),
-      _ReportLine(report.reportTitle,
-          isBold: true, fontSize: subtitleFont, centered: true),
-      _ReportLine(
-        'تاريخ الطباعة: ${DateFormat('yyyy-MM-dd HH:mm').format(report.generatedAt)}',
-        fontSize: bodyFont - 2,
-        centered: true,
-      ),
-      _ReportLine('═' * (isThermal ? 26 : 56),
-          fontSize: bodyFont - 2, centered: true),
-      for (final (label, value) in report.summaryRows)
-        _ReportLine('$label:  $value', isBold: true, fontSize: bodyFont),
-    ];
-
-    if (report.tableHeaders.isNotEmpty && report.tableRows.isNotEmpty) {
-      lines.add(
-        _ReportLine('─' * (isThermal ? 26 : 56),
-            fontSize: bodyFont - 2, centered: true),
-      );
-      lines.add(
-        _ReportLine(
-          report.tableHeaders.join('  |  '),
-          isBold: true,
-          fontSize: bodyFont - 2,
-        ),
-      );
-      lines.add(
-        _ReportLine('─' * (isThermal ? 26 : 56),
-            fontSize: bodyFont - 2, centered: true),
-      );
-      for (final row in report.tableRows) {
-        lines.add(_ReportLine(row.join('  |  '), fontSize: bodyFont - 3));
-      }
-    }
-
-    if (report.footerNote != null && report.footerNote!.isNotEmpty) {
-      lines.add(
-        _ReportLine('─' * (isThermal ? 26 : 56),
-            fontSize: bodyFont - 2, centered: true),
-      );
-      lines.add(
-        _ReportLine(report.footerNote!, fontSize: bodyFont - 2, centered: true),
-      );
-    }
-
-    final totalHeight = (lines.length * rowHeight + padding * 2 + 24).ceil();
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, widthPx.toDouble(), totalHeight.toDouble()),
-      Paint()..color = Colors.white,
-    );
-
-    var y = padding;
-    for (final line in lines) {
-      final tp = TextPainter(
-        text: TextSpan(
-          text: line.text,
-          style: TextStyle(
-            color: Colors.black,
-            fontSize: line.fontSize,
-            fontWeight: (line.isHeader || line.isBold)
-                ? FontWeight.bold
-                : FontWeight.normal,
-          ),
-        ),
-        textDirection: TextDirection.rtl,
-        textAlign: (line.isHeader || line.centered)
-            ? TextAlign.center
-            : TextAlign.right,
-      )..layout(maxWidth: widthPx - padding * 2);
-
-      final x = (line.isHeader || line.centered)
-          ? (widthPx - tp.width) / 2
-          : widthPx - padding - tp.width;
-      tp.paint(canvas, Offset(x, y));
-      y += rowHeight;
-    }
-
-    final picture = recorder.endRecording();
-    final uiImage = await picture.toImage(widthPx, totalHeight);
-    final byteData = await uiImage.toByteData(format: ui.ImageByteFormat.png);
-    return byteData!.buffer.asUint8List();
+  }) {
+    return _shared.rasterizeReport(report.toShared(), paperSize: paperSize);
   }
 
   Future<Uint8List> buildPdfFromImage({
     required Uint8List pngBytes,
     required PrintPaperSize paperSize,
-  }) async {
-    final doc = pw.Document();
-    final pdfImg = pw.MemoryImage(pngBytes);
-    final format = toPdfPageFormat(paperSize);
-
-    doc.addPage(
-      pw.Page(
-        pageFormat: format,
-        margin: paperSize.isThermal
-            ? const pw.EdgeInsets.all(2 * PdfPageFormat.mm)
-            : const pw.EdgeInsets.all(10 * PdfPageFormat.mm),
-        build: (context) => pw.Align(
-          alignment: pw.Alignment.topCenter,
-          child: pw.Image(pdfImg, fit: pw.BoxFit.contain),
-        ),
-      ),
-    );
-    return doc.save();
+  }) {
+    return _shared.buildPdfFromImage(pngBytes: pngBytes, paperSize: paperSize);
   }
 
   Future<bool> printWithWindowsDialog({
     required Uint8List pdfBytes,
     required String documentName,
     required PrintPaperSize paperSize,
-  }) async {
-    return Printing.layoutPdf(
-      name: documentName,
-      format: toPdfPageFormat(paperSize),
-      onLayout: (_) async => pdfBytes,
+  }) {
+    return _shared.printWithWindowsDialog(
+      pdfBytes: pdfBytes,
+      documentName: documentName,
+      paperSize: paperSize,
+    );
+  }
+
+  Future<bool> directPrintToWindowsPrinter({
+    required Uint8List pdfBytes,
+    required String printerName,
+    required String documentName,
+    required PrintPaperSize paperSize,
+  }) {
+    return _shared.directPrintToWindowsPrinter(
+      pdfBytes: pdfBytes,
+      printerName: printerName,
+      documentName: documentName,
+      paperSize: paperSize,
     );
   }
 
@@ -221,45 +111,23 @@ class UniversalPrintService {
     required String ipAddress,
     int port = 9100,
     PrintPaperSize paperSize = PrintPaperSize.thermal80,
-  }) async {
-    final escSize = paperSize == PrintPaperSize.thermal58
-        ? PaperSize.mm58
-        : PaperSize.mm80;
-    final bytes = await _thermalPrinter.buildEscPosBytes(
-      data,
-      paperSize: escSize,
-    );
-    await _thermalPrinter.sendToNetworkPrinter(
+  }) {
+    return _shared.printLinesToNetworkThermalPos(
+      lines: data.toLines(),
       ipAddress: ipAddress,
       port: port,
-      bytes: bytes,
+      paperSize: paperSize,
     );
   }
 
   Future<File> savePdfToDisk({
     required Uint8List pdfBytes,
     required String fileName,
-  }) async {
-    final outDir = await resolveWritableAppDir('Prints');
-    final safeName = fileName.replaceAll(RegExp(r'[^\w\-\.]'), '_');
-    final file = File(p.join(outDir.path, '$safeName.pdf'));
-    await file.writeAsBytes(pdfBytes, flush: true);
-    return file;
+  }) {
+    return _shared.savePdfToDisk(
+      pdfBytes: pdfBytes,
+      fileName: fileName,
+      dirResolver: () => resolveWritableAppDir('Prints'),
+    );
   }
-}
-
-class _ReportLine {
-  const _ReportLine(
-    this.text, {
-    this.isHeader = false,
-    this.isBold = false,
-    this.centered = false,
-    required this.fontSize,
-  });
-
-  final String text;
-  final bool isHeader;
-  final bool isBold;
-  final bool centered;
-  final double fontSize;
 }
