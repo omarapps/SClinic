@@ -25,11 +25,10 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Configure git access for private sbs packages
+      - name: Configure git access for private sbs_erp_packages
         if: ${{ secrets.SBS_PACKAGES_TOKEN != '' }}
         run: |
-          git config --global url."https://x-access-token:${{ secrets.SBS_PACKAGES_TOKEN }}@github.com/omarapps/sbs_erp_ui".insteadOf "https://github.com/omarapps/sbs_erp_ui"
-          git config --global url."https://x-access-token:${{ secrets.SBS_PACKAGES_TOKEN }}@github.com/omarapps/sbs_edge_sync".insteadOf "https://github.com/omarapps/sbs_edge_sync"
+          git config --global url."https://x-access-token:${{ secrets.SBS_PACKAGES_TOKEN }}@github.com/omarapps/sbs_erp_packages".insteadOf "https://github.com/omarapps/sbs_erp_packages"
 
       - name: Flutter doctor & pub get
         working-directory: sclinic_app

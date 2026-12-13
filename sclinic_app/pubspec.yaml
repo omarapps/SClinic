@@ -36,11 +36,13 @@ dependencies:
   qr: ^3.0.2
   sbs_edge_sync:
     git:
-      url: https://github.com/omarapps/sbs_edge_sync.git
+      url: https://github.com/omarapps/sbs_erp_packages.git
+      path: sbs_edge_sync
       ref: v1.0.0
   sbs_erp_ui:
     git:
-      url: https://github.com/omarapps/sbs_erp_ui.git
+      url: https://github.com/omarapps/sbs_erp_packages.git
+      path: sbs_erp_ui
       ref: v1.0.0
   connectivity_plus: ^6.1.0
   file_picker: ^13.4.1
