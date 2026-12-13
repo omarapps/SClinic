@@ -89,7 +89,7 @@ class _PrinterSettingsScreenState extends State<PrinterSettingsScreen> {
           Row(
             children: [
               const Icon(Icons.print_outlined,
-                  size: 26, color: AppTheme.primaryTeal),
+                  size: 26, color: AppTheme.primaryIndigo),
               const SizedBox(width: 10),
               const Expanded(
                 child: Text(

@@ -287,7 +287,7 @@ class _PatientsDirectoryScreenState extends State<PatientsDirectoryScreen> {
                           return Card(
                             child: ListTile(
                               leading: CircleAvatar(
-                                backgroundColor: Colors.teal.shade700,
+                                backgroundColor: Color(0xFF4338CA),
                                 child: Text(
                                   p.nameAr.characters.first,
                                   style: const TextStyle(color: Colors.white),

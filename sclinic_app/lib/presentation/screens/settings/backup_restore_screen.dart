@@ -161,7 +161,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
           content: Text(
             'تم أرشفة ${res.archivedAppointments} موعد، ${res.archivedVisits} زيارة، ${res.archivedTransactions} حركة إلى ${p.basename(res.archivePath)}',
           ),
-          backgroundColor: AppTheme.primaryTeal,
+          backgroundColor: AppTheme.primaryIndigo,
         ),
       );
     } catch (e) {
@@ -186,7 +186,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
           Row(
             children: [
               const Icon(Icons.backup_outlined,
-                  size: 26, color: AppTheme.primaryTeal),
+                  size: 26, color: AppTheme.primaryIndigo),
               const SizedBox(width: 10),
               const Expanded(
                 child: Text(

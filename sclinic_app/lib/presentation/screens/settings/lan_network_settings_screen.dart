@@ -57,7 +57,7 @@ class _LanNetworkSettingsScreenState extends State<LanNetworkSettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('تم التحويل إلى وضع: ${mode.dbValue}'),
-          backgroundColor: AppTheme.primaryTeal,
+          backgroundColor: AppTheme.primaryIndigo,
         ),
       );
     } catch (e) {
@@ -119,7 +119,7 @@ class _LanNetworkSettingsScreenState extends State<LanNetworkSettingsScreen> {
         children: [
           const Row(
             children: [
-              Icon(Icons.lan_outlined, size: 26, color: AppTheme.primaryTeal),
+              Icon(Icons.lan_outlined, size: 26, color: AppTheme.primaryIndigo),
               SizedBox(width: 10),
               Text(
                 'مزامنة الشبكة المحلية داخل العيادة (LAN Multi-PC)',
@@ -208,7 +208,7 @@ class _LanNetworkSettingsScreenState extends State<LanNetworkSettingsScreen> {
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.primaryTeal,
+                            color: AppTheme.primaryIndigo,
                           ),
                         ),
                       ),

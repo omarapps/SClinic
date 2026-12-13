@@ -397,9 +397,9 @@ class _AppointmentDetailDialogState extends State<AppointmentDetailDialog> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDFA),
+                      color: const Color(0xFFEEF2FF),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF99F6E4)),
+                      border: Border.all(color: const Color(0xFFC7D2FE)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -411,7 +411,7 @@ class _AppointmentDetailDialogState extends State<AppointmentDetailDialog> {
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 12.5,
-                                color: Color(0xFF0F766E),
+                                color: Color(0xFF4338CA),
                               ),
                             ),
                             const Spacer(),
@@ -457,14 +457,14 @@ class _AppointmentDetailDialogState extends State<AppointmentDetailDialog> {
                               return ActionChip(
                                 backgroundColor: Colors.white,
                                 side: const BorderSide(
-                                  color: Color(0xFF0D9488),
+                                  color: Color(0xFF4338CA),
                                 ),
                                 label: Text(
                                   _fmtClock(s.startAt),
                                   style: const TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF0F766E),
+                                    color: Color(0xFF4338CA),
                                   ),
                                 ),
                                 onPressed:
@@ -562,7 +562,7 @@ class _AppointmentDetailDialogState extends State<AppointmentDetailDialog> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 15, color: const Color(0xFF0F766E)),
+        Icon(icon, size: 15, color: const Color(0xFF4338CA)),
         const SizedBox(width: 5),
         Text(
           text,

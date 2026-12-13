@@ -461,7 +461,7 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
                           : Icons.donut_large_outlined,
                       size: 16,
                       color: _showOcclusalRings
-                          ? const Color(0xFF0F766E)
+                          ? const Color(0xFF4338CA)
                           : const Color(0xFF64748B),
                     ),
                     label: const Text('حلقات الأسطح (M/O/D/B/L)'),
@@ -472,9 +472,9 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDFA),
+                      color: const Color(0xFFEEF2FF),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFF99F6E4)),
+                      border: Border.all(color: const Color(0xFFC7D2FE)),
                     ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
@@ -482,7 +482,7 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
                         Icon(
                           Icons.verified_user_outlined,
                           size: 15,
-                          color: Color(0xFF0F766E),
+                          color: Color(0xFF4338CA),
                         ),
                         SizedBox(width: 6),
                         Text(
@@ -490,7 +490,7 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F766E),
+                            color: Color(0xFF4338CA),
                           ),
                         ),
                       ],
@@ -644,7 +644,7 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF0F766E),
+                              color: Color(0xFF4338CA),
                             ),
                           ),
                           _orientationPill('يسار المريض (Q2/Q3)'),
@@ -725,7 +725,7 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F766E),
+                    color: Color(0xFF4338CA),
                   ),
                 ),
               ],
@@ -785,16 +785,16 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
             margin: const EdgeInsets.symmetric(horizontal: 10),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0FDFA),
+              color: const Color(0xFFEEF2FF),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF99F6E4)),
+              border: Border.all(color: const Color(0xFFC7D2FE)),
             ),
             child: const Text(
               'خط الإطباق • Occlusal Plane',
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF0F766E),
+                color: Color(0xFF4338CA),
               ),
             ),
           ),
@@ -846,9 +846,9 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  const Color(0xFF14B8A6).withValues(alpha: 0.15),
-                  const Color(0xFF0D9488).withValues(alpha: 0.75),
-                  const Color(0xFF14B8A6).withValues(alpha: 0.15),
+                  const Color(0xFF0EA5E9).withValues(alpha: 0.15),
+                  const Color(0xFF4338CA).withValues(alpha: 0.75),
+                  const Color(0xFF0EA5E9).withValues(alpha: 0.15),
                 ],
               ),
               borderRadius: BorderRadius.circular(2),
@@ -938,7 +938,7 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
         color: isDirtySelected
             ? const Color(0xFFD97706)
             : isSelected
-                ? const Color(0xFF0D9488)
+                ? const Color(0xFF4338CA)
                 : (status == ToothStatus.sound
                     ? Colors.white.withValues(alpha: 0.85)
                     : palette.badgeFill),
@@ -947,7 +947,7 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
           color: isDirtySelected
               ? const Color(0xFFB45309)
               : isSelected
-                  ? const Color(0xFF0F766E)
+                  ? const Color(0xFF4338CA)
                   : (status == ToothStatus.sound
                       ? const Color(0xFFCBD5E1)
                       : palette.stroke.withValues(alpha: 0.7)),
@@ -1065,12 +1065,12 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFCCFBF1),
+              color: const Color(0xFFE0E7FF),
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(
               Icons.touch_app_rounded,
-              color: Color(0xFF0F766E),
+              color: Color(0xFF4338CA),
               size: 22,
             ),
           ),
@@ -1124,7 +1124,7 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
           BoxShadow(
             color: (hasUnsaved
                     ? const Color(0xFFD97706)
-                    : const Color(0xFF0D9488))
+                    : const Color(0xFF4338CA))
                 .withValues(alpha: 0.08),
             blurRadius: 14,
             offset: const Offset(0, 4),
@@ -1152,7 +1152,7 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
                     decoration: BoxDecoration(
                       color: hasUnsaved
                           ? const Color(0xFFD97706)
-                          : const Color(0xFF0D9488),
+                          : const Color(0xFF4338CA),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -1644,7 +1644,7 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
                 const Icon(
                   Icons.assignment_outlined,
                   size: 18,
-                  color: Color(0xFF0F766E),
+                  color: Color(0xFF4338CA),
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -1690,7 +1690,7 @@ class _OdontogramWidgetState extends State<OdontogramWidget> {
                   onTap: () => _requestSelectTooth(rec.toothNumber),
                   child: Container(
                     color: isCurrentlySelected
-                        ? const Color(0xFFF0FDFA)
+                        ? const Color(0xFFEEF2FF)
                         : Colors.transparent,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,

@@ -154,7 +154,7 @@ class _ChairsManagementScreenState extends State<ChairsManagementScreen> {
                   child: ListTile(
                     leading: CircleAvatar(
                       backgroundColor:
-                          c.isActive ? Colors.teal : Colors.grey.shade400,
+                          c.isActive ? Color(0xFF4338CA) : Colors.grey.shade400,
                       child: const Icon(Icons.chair_alt, color: Colors.white),
                     ),
                     title: Text('${c.nameAr} (${c.code})'),

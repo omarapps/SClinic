@@ -99,7 +99,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   spacing: 12,
                   runSpacing: 12,
                   children: [
-                    _kpiCard('مواعيد اليوم', '$_todayAppts', Icons.calendar_today, Colors.teal),
+                    _kpiCard('مواعيد اليوم', '$_todayAppts', Icons.calendar_today, Color(0xFF4338CA)),
                     _kpiCard('طابور الانتظار', '$_waitingQueue', Icons.people_alt, Colors.amber.shade800),
                     _kpiCard('إيراد اليوم', ArabicLabels.egp(_todayRevenueMinor), Icons.payments, Colors.green.shade700),
                     _kpiCard('لم يحضر (No-Show)', '$_noShows', Icons.event_busy, Colors.red.shade700),

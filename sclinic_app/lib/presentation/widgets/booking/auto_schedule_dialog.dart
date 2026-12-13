@@ -255,12 +255,12 @@ class _AutoScheduleDialogState extends State<AutoScheduleDialog> {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFCCFBF1),
+                            color: const Color(0xFFE0E7FF),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Icon(
                             Icons.auto_awesome,
-                            color: Color(0xFF0F766E),
+                            color: Color(0xFF4338CA),
                             size: 20,
                           ),
                         ),
@@ -294,8 +294,8 @@ class _AutoScheduleDialogState extends State<AutoScheduleDialog> {
                     ),
                     const SizedBox(height: 8),
                     const TabBar(
-                      labelColor: Color(0xFF0F766E),
-                      indicatorColor: Color(0xFF0F766E),
+                      labelColor: Color(0xFF4338CA),
+                      indicatorColor: Color(0xFF4338CA),
                       tabs: [
                         Tab(
                           icon: Icon(Icons.event_repeat, size: 18),
@@ -979,15 +979,15 @@ class _AutoScheduleDialogState extends State<AutoScheduleDialog> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDFA),
+                      color: const Color(0xFFEEF2FF),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF99F6E4)),
+                      border: Border.all(color: const Color(0xFFC7D2FE)),
                     ),
                     child: Row(
                       children: [
                         const Icon(
                           Icons.calculate_outlined,
-                          color: Color(0xFF0F766E),
+                          color: Color(0xFF4338CA),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -995,7 +995,7 @@ class _AutoScheduleDialogState extends State<AutoScheduleDialog> {
                             'ملخص التوليد: ${_selectedDays.length} أيام عمل • ${_hasBreak ? 'فترتان/يوم' : 'فترة متصلة/يوم'} • يولّد تلقائياً نحو $weeklySlots فترة حجز متاحة أسبوعياً.',
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF0F766E),
+                              color: Color(0xFF4338CA),
                               fontSize: 12.5,
                             ),
                           ),

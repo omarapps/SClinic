@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
 import 'package:sbs_edge_sync/sbs_edge_sync.dart';
+import 'package:sbs_erp_ui/sbs_erp_ui.dart';
 
 import 'core/di/injection_container.dart';
 import 'core/security/database_key_vault.dart';
@@ -332,25 +333,37 @@ class _SClinicRootAppState extends State<SClinicRootApp> {
       );
     }
 
+    final themeController =
+        sl.isRegistered<ThemeModeController>() ? sl<ThemeModeController>() : null;
+
+    Widget buildRouterApp(ThemeMode mode) => MaterialApp.router(
+          title: 'S-Clinic ERP',
+          debugShowCheckedModeBanner: false,
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          theme: AppTheme.desktopTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: mode,
+          routerConfig: _router!,
+        );
+
     return MultiBlocProvider(
       providers: [
         BlocProvider<SessionCubit>.value(value: sl<SessionCubit>()),
         BlocProvider<LicenseCubit>.value(value: sl<LicenseCubit>()),
         BlocProvider<AppUpdateCubit>.value(value: sl<AppUpdateCubit>()),
       ],
-      child: MaterialApp.router(
-        title: 'S-Clinic ERP',
-        debugShowCheckedModeBanner: false,
-        locale: const Locale('ar'),
-        supportedLocales: const [Locale('ar'), Locale('en')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        theme: AppTheme.desktopTheme,
-        routerConfig: _router!,
-      ),
+      child: themeController == null
+          ? buildRouterApp(ThemeMode.light)
+          : ValueListenableBuilder<ThemeMode>(
+              valueListenable: themeController,
+              builder: (context, mode, _) => buildRouterApp(mode),
+            ),
     );
   }
 }

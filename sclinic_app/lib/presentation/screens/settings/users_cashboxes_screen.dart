@@ -229,7 +229,7 @@ class _UsersCashboxesScreenState extends State<UsersCashboxesScreen> {
                 Row(
                   children: [
                     const Icon(Icons.manage_accounts_outlined,
-                        size: 26, color: AppTheme.primaryTeal),
+                        size: 26, color: AppTheme.primaryIndigo),
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
@@ -267,7 +267,7 @@ class _UsersCashboxesScreenState extends State<UsersCashboxesScreen> {
                           ListTile(
                             leading: CircleAvatar(
                               backgroundColor:
-                                  AppTheme.primaryTeal.withValues(alpha: 0.12),
+                                  AppTheme.primaryIndigo.withValues(alpha: 0.12),
                               child: Text(u.fullName.characters.first),
                             ),
                             title: Text('${u.fullName} (@${u.username})'),
@@ -308,7 +308,7 @@ class _UsersCashboxesScreenState extends State<UsersCashboxesScreen> {
                           ListTile(
                             leading: const Icon(
                               Icons.account_balance_wallet_outlined,
-                              color: AppTheme.primaryTeal,
+                              color: AppTheme.primaryIndigo,
                             ),
                             title: Text('${c.name} (${c.code})'),
                             trailing: Text(

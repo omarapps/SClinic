@@ -635,7 +635,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
             children: [
               for (final (value, label, icon) in _attachmentCategories)
                 ListTile(
-                  leading: Icon(icon, color: Colors.teal),
+                  leading: Icon(icon, color: Color(0xFF4338CA)),
                   title: Text(label),
                   onTap: () => Navigator.pop(ctx, value),
                 ),
@@ -992,7 +992,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
         ..._consents.map(
           (c) => Card(
             child: ListTile(
-              leading: const Icon(Icons.verified_user, color: Colors.teal),
+              leading: const Icon(Icons.verified_user, color: Color(0xFF4338CA)),
               title: Text(c.titleAr),
               subtitle: Text(
                 'الموقّع: ${c.signerName} • SHA256: ${c.signatureSha256.substring(0, 12)}...',
@@ -1016,7 +1016,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen> {
           return ListTile(
             leading: Icon(
               isImage ? Icons.image : Icons.description,
-              color: Colors.teal,
+              color: Color(0xFF4338CA),
             ),
             title: Text(a.title),
             subtitle: Text(

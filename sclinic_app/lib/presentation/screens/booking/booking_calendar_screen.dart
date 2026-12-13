@@ -70,7 +70,7 @@ class _BookingCalendarScreenState extends State<BookingCalendarScreen> {
     return '$h:$m';
   }
 
-  Color _parseHexColor(String hex, {Color fallback = const Color(0xFF0D9488)}) {
+  Color _parseHexColor(String hex, {Color fallback = const Color(0xFF4338CA)}) {
     try {
       final clean = hex.replaceFirst('#', '').trim();
       if (clean.length == 6) {
@@ -217,7 +217,7 @@ class _BookingCalendarScreenState extends State<BookingCalendarScreen> {
           return AlertDialog(
             title: const Row(
               children: [
-                Icon(Icons.event_available_rounded, color: Color(0xFF0F766E)),
+                Icon(Icons.event_available_rounded, color: Color(0xFF4338CA)),
                 SizedBox(width: 8),
                 Text('حجز موعد جديد'),
               ],
@@ -526,9 +526,9 @@ class _BookingCalendarScreenState extends State<BookingCalendarScreen> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDFA),
+                        color: const Color(0xFFEEF2FF),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFF99F6E4)),
+                        border: Border.all(color: const Color(0xFFC7D2FE)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -538,7 +538,7 @@ class _BookingCalendarScreenState extends State<BookingCalendarScreen> {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF0F766E),
+                              color: Color(0xFF4338CA),
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -710,7 +710,7 @@ class _BookingCalendarScreenState extends State<BookingCalendarScreen> {
           ScaffoldMessenger.of(ctx).showSnackBar(
             SnackBar(
               content: Text(state.statusMessage!),
-              backgroundColor: Colors.teal.shade700,
+              backgroundColor: Color(0xFF4338CA),
             ),
           );
         }
@@ -778,7 +778,7 @@ class _BookingCalendarScreenState extends State<BookingCalendarScreen> {
             children: [
               const Icon(
                 Icons.calendar_month_rounded,
-                color: Color(0xFF0F766E),
+                color: Color(0xFF4338CA),
                 size: 24,
               ),
               const Text(
@@ -827,7 +827,7 @@ class _BookingCalendarScreenState extends State<BookingCalendarScreen> {
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F766E),
+                            color: Color(0xFF4338CA),
                           ),
                         ),
                       ),
@@ -896,8 +896,8 @@ class _BookingCalendarScreenState extends State<BookingCalendarScreen> {
               OutlinedButton.icon(
                 key: const ValueKey('open_auto_schedule_btn'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0F766E),
-                  side: const BorderSide(color: Color(0xFF0D9488)),
+                  foregroundColor: const Color(0xFF4338CA),
+                  side: const BorderSide(color: Color(0xFF4338CA)),
                 ),
                 onPressed: () => _openAutoScheduleDialog(state),
                 icon: const Icon(Icons.auto_awesome, size: 18),
@@ -1358,7 +1358,7 @@ class _BookingCalendarScreenState extends State<BookingCalendarScreen> {
                                               height: _slotHeight,
                                               decoration: BoxDecoration(
                                                 color: candidates.isNotEmpty
-                                                    ? const Color(0xFFCCFBF1)
+                                                    ? const Color(0xFFE0E7FF)
                                                     : isOnDuty
                                                         ? Colors.white
                                                         : const Color(0xFFF1F5F9),
@@ -1633,7 +1633,7 @@ class _BookingCalendarScreenState extends State<BookingCalendarScreen> {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: isToday
-                        ? const Color(0xFF0D9488)
+                        ? const Color(0xFF4338CA)
                         : const Color(0xFFE2E8F0),
                     width: isToday ? 1.6 : 1.0,
                   ),
@@ -1649,7 +1649,7 @@ class _BookingCalendarScreenState extends State<BookingCalendarScreen> {
                             fontWeight: FontWeight.w800,
                             fontSize: 14,
                             color: isToday
-                                ? const Color(0xFF0F766E)
+                                ? const Color(0xFF4338CA)
                                 : const Color(0xFF0F172A),
                           ),
                         ),
@@ -1661,7 +1661,7 @@ class _BookingCalendarScreenState extends State<BookingCalendarScreen> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFCCFBF1),
+                              color: const Color(0xFFE0E7FF),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: const Text(
@@ -1669,7 +1669,7 @@ class _BookingCalendarScreenState extends State<BookingCalendarScreen> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF0F766E),
+                                color: Color(0xFF4338CA),
                               ),
                             ),
                           ),

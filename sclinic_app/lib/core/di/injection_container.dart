@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path/path.dart' as p;
 import 'package:sbs_edge_sync/sbs_edge_sync.dart';
+import 'package:sbs_erp_ui/sbs_erp_ui.dart';
 
 import '../../data/local/daos/booking_dao.dart';
 import '../../data/local/daos/clinic_setup_dao.dart';
@@ -77,6 +78,12 @@ Future<void> initDependencies({
   Dio? dio,
 }) async {
   await sl.reset(dispose: true);
+
+  final themeController = ThemeModeController();
+  try {
+    await themeController.init();
+  } catch (_) {}
+  sl.registerSingleton<ThemeModeController>(themeController);
 
   sl.registerSingleton<SClinicCrashReporter>(
     crashReporter ?? SClinicCrashReporter(),

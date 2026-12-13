@@ -73,7 +73,7 @@ class _CloudBindingScreenState extends State<CloudBindingScreen> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(state.infoMessage!),
-                backgroundColor: AppTheme.primaryTeal,
+                backgroundColor: AppTheme.primaryIndigo,
               ),
             );
           }
@@ -87,7 +87,7 @@ class _CloudBindingScreenState extends State<CloudBindingScreen> {
                   const Icon(
                     Icons.cloud_sync_outlined,
                     size: 28,
-                    color: AppTheme.primaryTeal,
+                    color: AppTheme.primaryIndigo,
                   ),
                   const SizedBox(width: 10),
                   const Expanded(

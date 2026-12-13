@@ -56,7 +56,7 @@ class _LicenseSettingsScreenState extends State<LicenseSettingsScreen> {
           Row(
             children: [
               const Icon(Icons.verified_user_outlined,
-                  size: 26, color: AppTheme.primaryTeal),
+                  size: 26, color: AppTheme.primaryIndigo),
               const SizedBox(width: 10),
               const Expanded(
                 child: Text(
@@ -114,7 +114,7 @@ class _LicenseSettingsScreenState extends State<LicenseSettingsScreen> {
           const SizedBox(height: 16),
           Card(
             child: ListTile(
-              leading: const Icon(Icons.qr_code_2, color: AppTheme.primaryTeal),
+              leading: const Icon(Icons.qr_code_2, color: AppTheme.primaryIndigo),
               title: const Text('كود الطلب اليدوي (للدعم الفني وتفعيل أوفلاين)'),
               subtitle: Text(
                 licenseState.manualRequestCode ?? 'غير متوفر',

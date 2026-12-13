@@ -959,7 +959,14 @@ packages:
   sbs_edge_sync:
     dependency: "direct main"
     description:
-      path: "../packages/sbs_edge_sync"
+      path: "../../packages/sbs_edge_sync"
+      relative: true
+    source: path
+    version: "1.0.0"
+  sbs_erp_ui:
+    dependency: "direct main"
+    description:
+      path: "../../packages/sbs_erp_ui"
       relative: true
     source: path
     version: "1.0.0"

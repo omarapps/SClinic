@@ -186,7 +186,7 @@ class _WaitingQueueScreenState extends State<WaitingQueueScreen> {
                     return Card(
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: Colors.teal.shade700,
+                          backgroundColor: Color(0xFF4338CA),
                           child: Text(
                             '#${v.queueNumber}',
                             style: const TextStyle(

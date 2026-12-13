@@ -56,7 +56,7 @@ class _SignaturePadDialogState extends State<SignaturePadDialog> {
               height: 180,
               decoration: BoxDecoration(
                 color: Colors.white,
-                border: Border.all(color: Colors.teal),
+                border: Border.all(color: Color(0xFF4338CA)),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: GestureDetector(

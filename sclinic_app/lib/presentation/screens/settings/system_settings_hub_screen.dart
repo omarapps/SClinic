@@ -30,7 +30,7 @@ class SystemSettingsHubScreen extends StatelessWidget {
       title: 'تذكيرات AnswerMachine',
       subtitle: 'إعداد القناة (واتساب / تيليجرام)، القوالب العربية، وخيارات الإرسال',
       icon: Icons.mark_chat_read_outlined,
-      color: AppTheme.primaryTeal,
+      color: AppTheme.primaryIndigo,
       route: AppRoutes.settingsAnswerMachine,
     ),
     _SettingsTile(
@@ -58,7 +58,7 @@ class SystemSettingsHubScreen extends StatelessWidget {
       title: 'الطابعات والفواتير',
       subtitle: 'طابعات الإيصالات الحرارية (80/58 مم) وروشتات وخطط A4/A5',
       icon: Icons.print_outlined,
-      color: Color(0xFF0F766E),
+      color: Color(0xFF4338CA),
       route: AppRoutes.settingsPrinters,
     ),
     _SettingsTile(
@@ -97,7 +97,7 @@ class SystemSettingsHubScreen extends StatelessWidget {
               const Icon(
                 Icons.settings_suggest_outlined,
                 size: 28,
-                color: AppTheme.primaryTeal,
+                color: AppTheme.primaryIndigo,
               ),
               const SizedBox(width: 10),
               const Expanded(

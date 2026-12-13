@@ -36,7 +36,7 @@ class _DatabaseUnlockScreenState extends State<DatabaseUnlockScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.lock_outline, size: 48, color: Colors.teal),
+                  const Icon(Icons.lock_outline, size: 48, color: Color(0xFF4338CA)),
                   const SizedBox(height: 12),
                   const Text(
                     'قاعدة البيانات المشفرة مقفلة',

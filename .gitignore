@@ -21,3 +21,6 @@ dist-macos/
 # OS artifacts
 .DS_Store
 Thumbs.db
+
+# Local Flutter path overrides
+**/pubspec_overrides.yaml

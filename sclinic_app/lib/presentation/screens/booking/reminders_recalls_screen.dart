@@ -135,7 +135,7 @@ class _RemindersRecallsScreenState extends State<RemindersRecallsScreen>
             child: Chip(
               avatar: Icon(
                 Icons.mark_chat_read_outlined,
-                color: amConnected ? Colors.teal : Colors.amber.shade800,
+                color: amConnected ? Color(0xFF4338CA) : Colors.amber.shade800,
                 size: 18,
               ),
               label: Text(

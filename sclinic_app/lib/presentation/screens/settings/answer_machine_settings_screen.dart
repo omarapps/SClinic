@@ -154,7 +154,7 @@ class _AnswerMachineSettingsScreenState
               const Icon(
                 Icons.mark_chat_read_outlined,
                 size: 26,
-                color: AppTheme.primaryTeal,
+                color: AppTheme.primaryIndigo,
               ),
               const SizedBox(width: 10),
               const Expanded(
@@ -282,10 +282,10 @@ class _AnswerMachineSettingsScreenState
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryTeal.withValues(alpha: 0.08),
+                      color: AppTheme.primaryIndigo.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: AppTheme.primaryTeal.withValues(alpha: 0.25),
+                        color: AppTheme.primaryIndigo.withValues(alpha: 0.25),
                       ),
                     ),
                     child: Text(
