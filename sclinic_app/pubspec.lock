@@ -970,6 +970,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  sbs_erp_updates:
+    dependency: "direct main"
+    description:
+      path: "../../packages/sbs_erp_packages/sbs_erp_updates"
+      relative: true
+    source: path
+    version: "1.0.0"
   shared_preferences:
     dependency: transitive
     description:
