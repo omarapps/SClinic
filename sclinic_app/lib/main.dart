@@ -20,6 +20,7 @@ import 'core/security/license_manager.dart';
 import 'core/security/license_verifier.dart';
 import 'core/security/monotonic_clock_guard.dart';
 import 'core/security/native_security_bridge.dart';
+import 'core/services/facility_config_controller.dart';
 import 'core/services/reminder_scheduler_service.dart';
 import 'core/services/sclinic_crash_reporter.dart';
 import 'core/updates/app_update_models.dart';
@@ -229,6 +230,7 @@ class _SClinicRootAppState extends State<SClinicRootApp> {
         sl<EdgeSyncEngine>().start();
       }
       await sl<AppUpdateCubit>().initialize();
+      await sl<FacilityConfigController>().reload();
 
       final router = buildAppRouter(
         sessionCubit: sl<SessionCubit>(),

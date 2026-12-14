@@ -11,10 +11,12 @@ class SclinicEdgeSyncAdapter implements EdgeSyncAdapter {
   SclinicEdgeSyncAdapter({
     required this.db,
     required this.syncDao,
+    this.onSettingsSynced,
   });
 
   final AppDatabase db;
   final SyncDao syncDao;
+  final Future<void> Function()? onSettingsSynced;
 
   static const List<String> allBootstrapScopes = [
     'branch',
@@ -290,5 +292,8 @@ class SclinicEdgeSyncAdapter implements EdgeSyncAdapter {
         }
       }
     });
+    if (onSettingsSynced != null) {
+      await onSettingsSynced!();
+    }
   }
 }

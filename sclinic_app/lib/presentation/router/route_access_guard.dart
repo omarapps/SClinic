@@ -1,5 +1,6 @@
 import '../../core/security/role_permission_service.dart';
 import '../../data/local/database.dart';
+import '../../domain/registry/medical_specialty_registry.dart';
 import '../blocs/auth/session_cubit.dart';
 import '../blocs/license/license_cubit.dart';
 
@@ -38,6 +39,17 @@ abstract final class AppRoutes {
   static const String settingsUsers = '/settings/users';
   static const String settingsAnswerMachine = '/settings/answer-machine';
   static const String settingsLicense = '/settings/license';
+  static const String settingsHospitalConfig = '/settings/hospital-config';
+
+  // Hospital HIS — Specialty Workspaces & Clinical Sub-Modules
+  static const String specialtyPattern = '/specialties/:key';
+  static String specialty(String key) => '/specialties/$key';
+  static const String hospitalLab = '/hospital/lab';
+  static const String hospitalRadiology = '/hospital/radiology';
+  static const String hospitalPharmacy = '/hospital/pharmacy';
+  static const String hospitalOr = '/hospital/or';
+  static const String hospitalInpatient = '/hospital/inpatient';
+  static const String hospitalEmergency = '/hospital/emergency';
 }
 
 /// Evaluates startup, license, auth, and 6-role RBAC route guards cleanly
@@ -61,6 +73,7 @@ class RouteAccessGuard {
     required bool isDatabaseLocked,
     LicenseState? licenseState,
     required SessionState sessionState,
+    FacilityConfig? facilityConfig,
   }) {
     if (isDatabaseLocked) {
       return location == AppRoutes.unlock ? null : AppRoutes.unlock;
@@ -109,20 +122,57 @@ class RouteAccessGuard {
     }
 
     final user = sessionState.currentUser!;
-    if (!canAccessRoute(user, location)) {
+    if (!canAccessRoute(user, location, facilityConfig: facilityConfig)) {
       return AppRoutes.dashboard;
     }
     return null;
   }
 
-  /// Checks whether [user] has capability to visit [location].
-  bool canAccessRoute(User user, String location) {
+  /// Checks whether [user] has capability and facility/user scope to visit [location].
+  bool canAccessRoute(
+    User user,
+    String location, {
+    FacilityConfig? facilityConfig,
+  }) {
     final normalized = _normalizeRoute(location);
     final allowedCaps = requiredCapabilitiesForRoute(normalized);
-    if (allowedCaps == null) return true;
-    return allowedCaps.any(
-      (cap) => permissionService.hasUserCapability(user, cap),
-    );
+    if (allowedCaps != null &&
+        !allowedCaps.any((cap) => permissionService.hasUserCapability(user, cap))) {
+      return false;
+    }
+
+    if (facilityConfig != null) {
+      if (normalized.startsWith('/specialties/')) {
+        final key = normalized.substring('/specialties/'.length);
+        return permissionService.canAccessSpecialty(
+          user,
+          key,
+          facilityConfig.enabledSpecialties,
+        );
+      }
+      final subKey = _subModuleKeyForRoute(normalized);
+      if (subKey != null) {
+        return permissionService.canAccessSubModule(
+          user,
+          subKey,
+          facilityConfig.enabledSubModules,
+        );
+      }
+    }
+
+    return true;
+  }
+
+  static String? _subModuleKeyForRoute(String normalized) {
+    return switch (normalized) {
+      AppRoutes.hospitalLab => 'lab',
+      AppRoutes.hospitalRadiology => 'radiology',
+      AppRoutes.hospitalPharmacy => 'pharmacy',
+      AppRoutes.hospitalOr => 'or_surgery',
+      AppRoutes.hospitalInpatient => 'inpatient',
+      AppRoutes.hospitalEmergency => 'emergency',
+      _ => null,
+    };
   }
 
   /// Required capability list (OR-semantics) per route prefix. Returns `null`
@@ -180,6 +230,30 @@ class RouteAccessGuard {
         normalized == AppRoutes.settings ||
         normalized.startsWith('/settings/')) {
       return const [AppCapability.manageCloudAndSystem];
+    }
+    if (normalized.startsWith('/specialties/')) {
+      return const [
+        AppCapability.manageSpecialtyEncounters,
+        AppCapability.viewClinicalNotes,
+      ];
+    }
+    if (normalized == AppRoutes.hospitalLab) {
+      return const [AppCapability.manageLabWorklist];
+    }
+    if (normalized == AppRoutes.hospitalRadiology) {
+      return const [AppCapability.manageRadiologyWorklist];
+    }
+    if (normalized == AppRoutes.hospitalPharmacy) {
+      return const [AppCapability.managePharmacyDispensing];
+    }
+    if (normalized == AppRoutes.hospitalOr) {
+      return const [AppCapability.manageOrBoard];
+    }
+    if (normalized == AppRoutes.hospitalInpatient) {
+      return const [AppCapability.manageInpatient];
+    }
+    if (normalized == AppRoutes.hospitalEmergency) {
+      return const [AppCapability.manageEmergency];
     }
     return null;
   }

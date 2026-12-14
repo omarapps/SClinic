@@ -3,6 +3,7 @@ import 'package:sclinic_app/core/security/license_models.dart';
 import 'package:sclinic_app/core/security/role_permission_service.dart';
 import 'package:sclinic_app/data/local/database.dart';
 import 'package:sclinic_app/domain/enums/sclinic_enums.dart';
+import 'package:sclinic_app/domain/registry/medical_specialty_registry.dart';
 import 'package:sclinic_app/presentation/blocs/auth/session_cubit.dart';
 import 'package:sclinic_app/presentation/blocs/license/license_cubit.dart';
 import 'package:sclinic_app/presentation/router/route_access_guard.dart';
@@ -12,6 +13,8 @@ User _makeUser(
   int id = 1,
   int? cashboxId = 1,
   String permissionsJson = '[]',
+  String? allowedSpecialtiesJson,
+  String? allowedSubmodulesJson,
 }) {
   final now = DateTime.utc(2026, 12, 3);
   return User(
@@ -24,6 +27,8 @@ User _makeUser(
     role: role.dbValue,
     assignedCashboxId: cashboxId,
     permissionsJson: permissionsJson,
+    allowedSpecialtiesJson: allowedSpecialtiesJson,
+    allowedSubmodulesJson: allowedSubmodulesJson,
     isActive: true,
     mustChangePassword: false,
     isSynced: false,
@@ -195,6 +200,128 @@ void main() {
           sessionState: authed,
         ),
         isNull,
+      );
+    });
+  });
+
+  group('HIS-SHELL Double-Gate Visibility (Facility ∩ Role ∩ User Scope)', () {
+    const hospitalConfig = FacilityConfig(
+      profile: FacilityProfile.hospital,
+      enabledSpecialties: {'dental', 'cardiology', 'pediatrics'},
+      enabledSubModules: {'lab', 'pharmacy', 'inpatient', 'emergency'},
+    );
+
+    test('specialist doctor sees ONLY assigned specialty and cannot access others', () {
+      final cardiologist = _makeUser(
+        UserRole.doctor,
+        cashboxId: null,
+        allowedSpecialtiesJson: '["cardiology"]',
+      );
+
+      expect(
+        perms.canAccessSpecialty(
+          cardiologist,
+          'cardiology',
+          hospitalConfig.enabledSpecialties,
+        ),
+        isTrue,
+      );
+      expect(
+        perms.canAccessSpecialty(
+          cardiologist,
+          'pediatrics',
+          hospitalConfig.enabledSpecialties,
+        ),
+        isFalse,
+      );
+      expect(
+        guard.canAccessRoute(
+          cardiologist,
+          AppRoutes.specialty('cardiology'),
+          facilityConfig: hospitalConfig,
+        ),
+        isTrue,
+      );
+      expect(
+        guard.canAccessRoute(
+          cardiologist,
+          AppRoutes.specialty('pediatrics'),
+          facilityConfig: hospitalConfig,
+        ),
+        isFalse,
+      );
+    });
+
+    test('custom department user accesses ONLY permitted hospital sub-module', () {
+      final labTech = _makeUser(
+        UserRole.assistant,
+        cashboxId: null,
+        permissionsJson: RolePermissionService.encodeCustomPermissions({
+          AppCapability.manageLabWorklist,
+          AppCapability.managePharmacyDispensing,
+        }),
+        allowedSubmodulesJson: '["lab"]',
+      );
+
+      expect(
+        guard.canAccessRoute(
+          labTech,
+          AppRoutes.hospitalLab,
+          facilityConfig: hospitalConfig,
+        ),
+        isTrue,
+      );
+      expect(
+        guard.canAccessRoute(
+          labTech,
+          AppRoutes.hospitalPharmacy,
+          facilityConfig: hospitalConfig,
+        ),
+        isFalse,
+      );
+      expect(
+        guard.canAccessRoute(
+          labTech,
+          AppRoutes.hospitalEmergency,
+          facilityConfig: hospitalConfig,
+        ),
+        isFalse,
+      );
+    });
+
+    test('owner sees all facility-enabled specialties and sub-modules, never disabled ones', () {
+      final owner = _makeUser(UserRole.owner);
+      expect(
+        guard.canAccessRoute(
+          owner,
+          AppRoutes.specialty('cardiology'),
+          facilityConfig: hospitalConfig,
+        ),
+        isTrue,
+      );
+      expect(
+        guard.canAccessRoute(
+          owner,
+          AppRoutes.specialty('neurology'),
+          facilityConfig: hospitalConfig,
+        ),
+        isFalse,
+      );
+      expect(
+        guard.canAccessRoute(
+          owner,
+          AppRoutes.hospitalLab,
+          facilityConfig: hospitalConfig,
+        ),
+        isTrue,
+      );
+      expect(
+        guard.canAccessRoute(
+          owner,
+          AppRoutes.hospitalRadiology,
+          facilityConfig: hospitalConfig,
+        ),
+        isFalse,
       );
     });
   });

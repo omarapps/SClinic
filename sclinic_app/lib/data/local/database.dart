@@ -8,11 +8,13 @@ import '../../core/utils/app_storage_dir.dart';
 import 'daos/booking_dao.dart';
 import 'daos/clinic_setup_dao.dart';
 import 'daos/clinical_dao.dart';
+import 'daos/hospital_dao.dart';
 import 'daos/sync_dao.dart';
 import 'daos/treasury_dao.dart';
 import 'tables/booking_tables.dart';
 import 'tables/clinic_setup_tables.dart';
 import 'tables/clinical_tables.dart';
+import 'tables/hospital_tables.dart';
 import 'tables/sync_audit_tables.dart';
 import 'tables/treasury_tables.dart';
 
@@ -59,6 +61,13 @@ part 'database.g.dart';
     LanSyncEvents,
     LanPairedNodes,
     BackupHistory,
+    // Domain F: Hospital HIS Spine, Multi-Specialty & Sub-Modules (6)
+    PatientVitals,
+    SpecialtyEncounters,
+    ClinicalOrders,
+    HospitalWards,
+    HospitalAdmissions,
+    EmergencyVisits,
   ],
   daos: [
     ClinicSetupDao,
@@ -66,6 +75,7 @@ part 'database.g.dart';
     ClinicalDao,
     TreasuryDao,
     SyncDao,
+    HospitalDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -75,12 +85,24 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.connection);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (Migrator m) async {
           await m.createAll();
+        },
+        onUpgrade: (Migrator m, int from, int to) async {
+          if (from < 2) {
+            await m.addColumn(users, users.allowedSpecialtiesJson);
+            await m.addColumn(users, users.allowedSubmodulesJson);
+            await m.createTable(patientVitals);
+            await m.createTable(specialtyEncounters);
+            await m.createTable(clinicalOrders);
+            await m.createTable(hospitalWards);
+            await m.createTable(hospitalAdmissions);
+            await m.createTable(emergencyVisits);
+          }
         },
         beforeOpen: (OpeningDetails details) async {
           await customStatement('PRAGMA foreign_keys = ON;');

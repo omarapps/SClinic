@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -10,6 +12,7 @@ import '../../../data/local/daos/clinic_setup_dao.dart';
 import '../../../data/local/daos/treasury_dao.dart';
 import '../../../data/local/database.dart';
 import '../../../domain/enums/sclinic_enums.dart';
+import '../../../domain/registry/medical_specialty_registry.dart';
 import '../../theme/app_theme.dart';
 
 class UsersCashboxesScreen extends StatefulWidget {
@@ -61,6 +64,9 @@ class _UsersCashboxesScreenState extends State<UsersCashboxesScreen> {
     var role = UserRole.receptionist;
     int? cashboxId = _cashboxes.isNotEmpty ? _cashboxes.first.id : null;
     int? linkedProviderId;
+    var restrictScope = false;
+    final selectedSpecialties = <String>{};
+    final selectedSubModules = <String>{};
 
     await showDialog<void>(
       context: context,
@@ -140,6 +146,69 @@ class _UsersCashboxesScreenState extends State<UsersCashboxesScreen> {
                       onChanged: (v) => setDlg(() => linkedProviderId = v),
                     ),
                   ],
+                  const SizedBox(height: 10),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('تقييد ظهور التخصصات والأقسام'),
+                    subtitle: const Text('إذا كان مفعلاً يرى المستخدم التخصصات/الأقسام المحددة فقط'),
+                    value: restrictScope,
+                    onChanged: (v) => setDlg(() => restrictScope = v),
+                  ),
+                  if (restrictScope) ...[
+                    const Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        'التخصصات المصرح بها:',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final sp in MedicalSpecialtyRegistry.specialties)
+                          FilterChip(
+                            label: Text(sp.labelAr, style: const TextStyle(fontSize: 12)),
+                            selected: selectedSpecialties.contains(sp.key),
+                            onSelected: (sel) => setDlg(() {
+                              if (sel) {
+                                selectedSpecialties.add(sp.key);
+                              } else {
+                                selectedSpecialties.remove(sp.key);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    const Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        'الأقسام المساندة المصرح بها:',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final sub in MedicalSpecialtyRegistry.subModules)
+                          FilterChip(
+                            label: Text(sub.labelAr, style: const TextStyle(fontSize: 12)),
+                            selected: selectedSubModules.contains(sub.key),
+                            onSelected: (sel) => setDlg(() {
+                              if (sel) {
+                                selectedSubModules.add(sub.key);
+                              } else {
+                                selectedSubModules.remove(sub.key);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -168,6 +237,12 @@ class _UsersCashboxesScreenState extends State<UsersCashboxesScreen> {
                     role: role.dbValue,
                     assignedCashboxId: Value(cashboxId),
                     linkedProviderId: Value(linkedProviderId),
+                    allowedSpecialtiesJson: Value(
+                      restrictScope ? jsonEncode(selectedSpecialties.toList()) : null,
+                    ),
+                    allowedSubmodulesJson: Value(
+                      restrictScope ? jsonEncode(selectedSubModules.toList()) : null,
+                    ),
                     permissionsJson:
                         const Value(RolePermissionService.defaultPermissionsJson),
                   ),
@@ -176,6 +251,112 @@ class _UsersCashboxesScreenState extends State<UsersCashboxesScreen> {
                 await _load();
               },
               child: const Text('إنشاء المستخدم'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showEditScopeDialog(User u) async {
+    final initialSpecs = MedicalSpecialtyRegistry.parseNullableScopeSet(
+      u.allowedSpecialtiesJson,
+    );
+    final initialSubs = MedicalSpecialtyRegistry.parseNullableScopeSet(
+      u.allowedSubmodulesJson,
+    );
+    var restrictScope = initialSpecs != null || initialSubs != null;
+    final selectedSpecs = <String>{...?initialSpecs};
+    final selectedSubs = <String>{...?initialSubs};
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text('نطاق ظهور ${u.fullName}'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('تخصيص التخصصات والأقسام'),
+                    subtitle: const Text('إيقافه يمنح الوصول لكل تخصصات المنشأة حسب الدور'),
+                    value: restrictScope,
+                    onChanged: (v) => setDlg(() => restrictScope = v),
+                  ),
+                  if (restrictScope) ...[
+                    const Text('التخصصات:', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final sp in MedicalSpecialtyRegistry.specialties)
+                          FilterChip(
+                            label: Text(sp.labelAr),
+                            selected: selectedSpecs.contains(sp.key),
+                            onSelected: (sel) => setDlg(() {
+                              if (sel) {
+                                selectedSpecs.add(sp.key);
+                              } else {
+                                selectedSpecs.remove(sp.key);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    const Text('الأقسام:', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final sub in MedicalSpecialtyRegistry.subModules)
+                          FilterChip(
+                            label: Text(sub.labelAr),
+                            selected: selectedSubs.contains(sub.key),
+                            onSelected: (sel) => setDlg(() {
+                              if (sel) {
+                                selectedSubs.add(sub.key);
+                              } else {
+                                selectedSubs.remove(sub.key);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                await widget.treasuryDao.updateUser(
+                  u.id,
+                  UsersCompanion(
+                    allowedSpecialtiesJson: Value(
+                      restrictScope ? jsonEncode(selectedSpecs.toList()) : null,
+                    ),
+                    allowedSubmodulesJson: Value(
+                      restrictScope ? jsonEncode(selectedSubs.toList()) : null,
+                    ),
+                  ),
+                );
+                if (ctx.mounted) Navigator.of(ctx).pop();
+                await _load();
+              },
+              child: const Text('حفظ النطاق'),
             ),
           ],
         ),
@@ -275,17 +456,27 @@ class _UsersCashboxesScreenState extends State<UsersCashboxesScreen> {
                               'الدور: ${ArabicLabels.role(u.role)}'
                               '${u.assignedCashboxId != null ? ' • خزينة #${u.assignedCashboxId}' : ''}',
                             ),
-                            trailing: Switch(
-                              value: u.isActive,
-                              onChanged: u.username == 'admin'
-                                  ? null
-                                  : (val) async {
-                                      await widget.treasuryDao.updateUser(
-                                        u.id,
-                                        UsersCompanion(isActive: Value(val)),
-                                      );
-                                      await _load();
-                                    },
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'تعديل نطاق التخصصات والأقسام',
+                                  icon: const Icon(Icons.tune_outlined),
+                                  onPressed: () => _showEditScopeDialog(u),
+                                ),
+                                Switch(
+                                  value: u.isActive,
+                                  onChanged: u.username == 'admin'
+                                      ? null
+                                      : (val) async {
+                                          await widget.treasuryDao.updateUser(
+                                            u.id,
+                                            UsersCompanion(isActive: Value(val)),
+                                          );
+                                          await _load();
+                                        },
+                                ),
+                              ],
                             ),
                           ),
                       ],

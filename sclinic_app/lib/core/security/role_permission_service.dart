@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../data/local/database.dart';
 import '../../domain/enums/sclinic_enums.dart';
+import '../../domain/registry/medical_specialty_registry.dart';
 
 enum AppCapability {
   manageBookingsAndQueue,
@@ -18,6 +19,15 @@ enum AppCapability {
   manageClinicSetup,
   viewFinancialReports,
   manageCloudAndSystem,
+  // HIS-SHELL — Spine Vitals, Multi-Specialty & Hospital Sub-Modules
+  recordVitals,
+  manageSpecialtyEncounters,
+  manageLabWorklist,
+  manageRadiologyWorklist,
+  managePharmacyDispensing,
+  manageOrBoard,
+  manageInpatient,
+  manageEmergency,
 }
 
 class CapabilityMeta {
@@ -119,6 +129,54 @@ const List<CapabilityMeta> kAllCapabilitiesMeta = [
     descriptionAr: 'إدارة المستخدمين والصلاحيات والنسخ الاحتياطي والربط السحابي',
     groupAr: 'إدارة العيادة والنظام',
   ),
+  CapabilityMeta(
+    capability: AppCapability.recordVitals,
+    titleAr: 'تسجيل العلامات الحيوية',
+    descriptionAr: 'تسجيل الضغط والنبض والحرارة والأكسجين والوزن للمرضى',
+    groupAr: 'العمل الطبي والأسنان',
+  ),
+  CapabilityMeta(
+    capability: AppCapability.manageSpecialtyEncounters,
+    titleAr: 'العيادات التخصصية (HIS)',
+    descriptionAr: 'فتح وإدارة الكشوفات في العيادات التخصصية المصرح بها',
+    groupAr: 'العمل الطبي والأسنان',
+  ),
+  CapabilityMeta(
+    capability: AppCapability.manageLabWorklist,
+    titleAr: 'قسم المعمل والتحاليل',
+    descriptionAr: 'إدارة طلبات المعمل وإدخال نتائج التحاليل',
+    groupAr: 'أقسام المستشفى المساندة',
+  ),
+  CapabilityMeta(
+    capability: AppCapability.manageRadiologyWorklist,
+    titleAr: 'قسم الأشعة والتصوير',
+    descriptionAr: 'إدارة طلبات الأشعة والتقارير التشخيصية',
+    groupAr: 'أقسام المستشفى المساندة',
+  ),
+  CapabilityMeta(
+    capability: AppCapability.managePharmacyDispensing,
+    titleAr: 'الصيدلية السريرية',
+    descriptionAr: 'مراجعة وصرف الوصفات الطبية الصادرة من العيادات',
+    groupAr: 'أقسام المستشفى المساندة',
+  ),
+  CapabilityMeta(
+    capability: AppCapability.manageOrBoard,
+    titleAr: 'لوحة العمليات الجراحية',
+    descriptionAr: 'جدولة ومتابعة الحالات في غرف العمليات',
+    groupAr: 'أقسام المستشفى المساندة',
+  ),
+  CapabilityMeta(
+    capability: AppCapability.manageInpatient,
+    titleAr: 'الإقامة الداخلية والأسرّة',
+    descriptionAr: 'إدارة الأجنحة والأسرّة وحالات التنويم والخروج',
+    groupAr: 'أقسام المستشفى المساندة',
+  ),
+  CapabilityMeta(
+    capability: AppCapability.manageEmergency,
+    titleAr: 'قسم الطوارئ والفرز',
+    descriptionAr: 'استقبال وفرز حالات الطوارئ وتحديد الأولوية',
+    groupAr: 'أقسام المستشفى المساندة',
+  ),
 ];
 
 class UnauthorizedCashboxAccessException implements Exception {
@@ -157,14 +215,18 @@ class RolePermissionService {
           AppCapability.managePatients ||
           AppCapability.viewClinicalNotes ||
           AppCapability.chartOdontogramAndPlans ||
-          AppCapability.signSoapAndPrescriptions =>
+          AppCapability.signSoapAndPrescriptions ||
+          AppCapability.recordVitals ||
+          AppCapability.manageSpecialtyEncounters ||
+          AppCapability.manageOrBoard =>
             true,
           _ => false,
         },
       UserRole.assistant => switch (capability) {
           AppCapability.manageBookingsAndQueue ||
           AppCapability.managePatients ||
-          AppCapability.chartOdontogramAndPlans =>
+          AppCapability.chartOdontogramAndPlans ||
+          AppCapability.recordVitals =>
             true,
           _ => false,
         },
@@ -234,6 +296,81 @@ class RolePermissionService {
     return AppCapability.values
         .where((c) => hasUserCapability(user, c))
         .toSet();
+  }
+
+  /// Double-gate specialty visibility: Facility Enabled ∩ User Role ∩ User Allowed List.
+  bool canAccessSpecialty(
+    User user,
+    String specialtyKey,
+    Set<String> facilityEnabledSpecialties,
+  ) {
+    final role = UserRole.fromDbValue(user.role);
+    if (role == UserRole.owner) {
+      return MedicalSpecialtyRegistry.isSpecialtyVisible(
+        key: specialtyKey,
+        facilityEnabled: facilityEnabledSpecialties,
+        userAllowed: null,
+      );
+    }
+
+    final hasClinicalCap = specialtyKey == 'dental'
+        ? hasUserCapability(user, AppCapability.chartOdontogramAndPlans) ||
+            hasUserCapability(user, AppCapability.viewClinicalNotes) ||
+            hasUserCapability(user, AppCapability.managePatients)
+        : hasUserCapability(user, AppCapability.manageSpecialtyEncounters) ||
+            hasUserCapability(user, AppCapability.viewClinicalNotes);
+    if (!hasClinicalCap) return false;
+
+    final userAllowed = MedicalSpecialtyRegistry.parseNullableScopeSet(
+      user.allowedSpecialtiesJson,
+    );
+    return MedicalSpecialtyRegistry.isSpecialtyVisible(
+      key: specialtyKey,
+      facilityEnabled: facilityEnabledSpecialties,
+      userAllowed: userAllowed,
+    );
+  }
+
+  /// Double-gate sub-module visibility: Facility Enabled ∩ User Capability ∩ User Allowed List.
+  bool canAccessSubModule(
+    User user,
+    String subModuleKey,
+    Set<String> facilityEnabledSubModules,
+  ) {
+    final role = UserRole.fromDbValue(user.role);
+    if (role == UserRole.owner) {
+      return MedicalSpecialtyRegistry.isSubModuleVisible(
+        key: subModuleKey,
+        facilityEnabled: facilityEnabledSubModules,
+        userAllowed: null,
+      );
+    }
+
+    final requiredCap = capabilityForSubModule(subModuleKey);
+    if (requiredCap != null && !hasUserCapability(user, requiredCap)) {
+      return false;
+    }
+
+    final userAllowed = MedicalSpecialtyRegistry.parseNullableScopeSet(
+      user.allowedSubmodulesJson,
+    );
+    return MedicalSpecialtyRegistry.isSubModuleVisible(
+      key: subModuleKey,
+      facilityEnabled: facilityEnabledSubModules,
+      userAllowed: userAllowed,
+    );
+  }
+
+  static AppCapability? capabilityForSubModule(String subModuleKey) {
+    return switch (subModuleKey) {
+      'lab' => AppCapability.manageLabWorklist,
+      'radiology' => AppCapability.manageRadiologyWorklist,
+      'pharmacy' => AppCapability.managePharmacyDispensing,
+      'or_surgery' => AppCapability.manageOrBoard,
+      'inpatient' => AppCapability.manageInpatient,
+      'emergency' => AppCapability.manageEmergency,
+      _ => null,
+    };
   }
 
   static String encodeCustomPermissions(Set<AppCapability> capabilities) {

@@ -136,6 +136,8 @@ class Users extends Table {
   TextColumn get pinHash => text()();
   TextColumn get role => text()();
   TextColumn get permissionsJson => text().withDefault(const Constant('[]'))();
+  TextColumn get allowedSpecialtiesJson => text().nullable()();
+  TextColumn get allowedSubmodulesJson => text().nullable()();
   IntColumn get linkedProviderId =>
       integer().nullable().references(Providers, #id)();
   IntColumn get assignedCashboxId => integer().nullable()();

@@ -14,8 +14,8 @@ void main() {
     await db.close();
   });
 
-  test('AppDatabase initializes all 34 tables cleanly', () async {
-    expect(db.allTables.length, 34);
+  test('AppDatabase initializes all 40 tables cleanly', () async {
+    expect(db.allTables.length, 40);
     final rows = await db
         .customSelect("SELECT name FROM sqlite_master WHERE type='table'")
         .get();

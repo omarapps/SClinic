@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sbs_edge_sync/sbs_edge_sync.dart';
@@ -14,11 +14,13 @@ import '../../core/security/native_security_bridge.dart';
 import '../../core/security/role_permission_service.dart';
 import '../../core/services/answer_machine_reminder_service.dart';
 import '../../core/services/backup_service.dart';
+import '../../core/services/facility_config_controller.dart';
 import '../../core/services/reminder_template_engine.dart';
 import '../../core/services/year_end_archive_service.dart';
 import '../../data/local/daos/booking_dao.dart';
 import '../../data/local/daos/clinic_setup_dao.dart';
 import '../../data/local/daos/clinical_dao.dart';
+import '../../data/local/daos/hospital_dao.dart';
 import '../../data/local/daos/treasury_dao.dart';
 import '../../domain/usecases/chart_tooth_usecase.dart';
 import '../../domain/usecases/check_in_walk_in_usecase.dart';
@@ -40,6 +42,9 @@ import '../screens/booking/reminders_recalls_screen.dart';
 import '../screens/booking/waiting_queue_screen.dart';
 import '../screens/cloud_settings/cloud_binding_screen.dart';
 import '../screens/dashboard/dashboard_screen.dart';
+import '../screens/hospital/generic_specialty_workspace_screen.dart';
+import '../screens/hospital/hospital_config_screen.dart';
+import '../screens/hospital/hospital_submodules_screens.dart';
 import '../screens/license/database_unlock_screen.dart';
 import '../screens/license/license_activation_screen.dart';
 import '../screens/license/license_settings_screen.dart';
@@ -73,6 +78,8 @@ class _GoRouterRefreshMultiStream extends ChangeNotifier {
 
   final List<StreamSubscription<dynamic>> _subs = [];
 
+  void trigger() => notifyListeners();
+
   @override
   void dispose() {
     for (final sub in _subs) {
@@ -94,10 +101,16 @@ GoRouter buildAppRouter({
   String clinicName = 'عيادة سويزات لطب الأسنان',
 }) {
   const guard = RouteAccessGuard();
+  final facilityController = sl.isRegistered<FacilityConfigController>()
+      ? sl<FacilityConfigController>()
+      : null;
   final refreshListenable = _GoRouterRefreshMultiStream([
     sessionCubit.stream,
     licenseCubit.stream,
   ]);
+  if (facilityController != null) {
+    facilityController.addListener(refreshListenable.trigger);
+  }
 
   final String initialLocation;
   if (isDatabaseLocked) {
@@ -119,6 +132,7 @@ GoRouter buildAppRouter({
         isDatabaseLocked: isDatabaseLocked,
         licenseState: licenseCubit.state,
         sessionState: sessionCubit.state,
+        facilityConfig: facilityController?.value,
       );
     },
     routes: [
@@ -372,6 +386,71 @@ GoRouter buildAppRouter({
               keyVault: sl<DatabaseKeyVault>(),
               dataDirPath: dataDirPath,
             ),
+          ),
+          GoRoute(
+            path: AppRoutes.settingsHospitalConfig,
+            builder: (context, state) => HospitalConfigScreen(
+              facilityConfigController: sl<FacilityConfigController>(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.specialtyPattern,
+            builder: (context, state) {
+              final key = state.pathParameters['key'] ?? 'general';
+              return GenericSpecialtyWorkspaceScreen(
+                specialtyKey: key,
+                hospitalDao: sl<HospitalDao>(),
+                setupDao: sl<ClinicSetupDao>(),
+                actorUserId: sessionCubit.state.currentUser?.id,
+                onOpenPatientProfile: (id) =>
+                    context.go(AppRoutes.patientProfile(id)),
+              );
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.hospitalLab,
+            builder: (context, state) => HospitalOrderWorklistScreen(
+              orderType: 'lab',
+              titleAr: 'المعمل والتحاليل',
+              subtitleAr: 'قائمة عمل طلبات التحاليل وإدخال النتائج',
+              icon: Icons.science_outlined,
+              hospitalDao: sl<HospitalDao>(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.hospitalRadiology,
+            builder: (context, state) => HospitalOrderWorklistScreen(
+              orderType: 'radiology',
+              titleAr: 'الأشعة والتصوير',
+              subtitleAr: 'قائمة عمل الأشعة والتقارير التشخيصية',
+              icon: Icons.biotech_outlined,
+              hospitalDao: sl<HospitalDao>(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.hospitalPharmacy,
+            builder: (context, state) =>
+                PharmacyDispensingScreen(hospitalDao: sl<HospitalDao>()),
+          ),
+          GoRoute(
+            path: AppRoutes.hospitalOr,
+            builder: (context, state) => HospitalOrderWorklistScreen(
+              orderType: 'or_surgery',
+              titleAr: 'العمليات الجراحية',
+              subtitleAr: 'جدولة ومتابعة الحالات في غرف العمليات',
+              icon: Icons.medical_information_outlined,
+              hospitalDao: sl<HospitalDao>(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.hospitalInpatient,
+            builder: (context, state) =>
+                InpatientBoardScreen(hospitalDao: sl<HospitalDao>()),
+          ),
+          GoRoute(
+            path: AppRoutes.hospitalEmergency,
+            builder: (context, state) =>
+                EmergencyBoardScreen(hospitalDao: sl<HospitalDao>()),
           ),
         ],
       ),

@@ -503,3 +503,83 @@ enum AppointmentPriority {
     );
   }
 }
+
+/// Hospital facility scale profile matching SBS `FacilityProfileEnum`.
+enum FacilityProfile {
+  singleClinic('single_clinic'),
+  polyclinic('polyclinic'),
+  hospital('hospital');
+
+  const FacilityProfile(this.dbValue);
+  final String dbValue;
+
+  String get labelAr => switch (this) {
+        FacilityProfile.singleClinic => 'عيادة فردية',
+        FacilityProfile.polyclinic => 'مجمع عيادات تخصصية',
+        FacilityProfile.hospital => 'مستشفى متكامل',
+      };
+
+  List<MedicalSubModule> get defaultSubModules => switch (this) {
+        FacilityProfile.singleClinic => const [],
+        FacilityProfile.polyclinic => const [
+            MedicalSubModule.lab,
+            MedicalSubModule.radiology,
+            MedicalSubModule.pharmacy,
+          ],
+        FacilityProfile.hospital => MedicalSubModule.values,
+      };
+
+  static FacilityProfile fromDbValue(String value) {
+    return FacilityProfile.values.firstWhere(
+      (e) => e.dbValue == value,
+      orElse: () => FacilityProfile.singleClinic,
+    );
+  }
+}
+
+/// Hospital clinical support sub-modules matching SBS `MedicalSubModuleEnum`.
+enum MedicalSubModule {
+  lab('lab'),
+  radiology('radiology'),
+  pharmacy('pharmacy'),
+  orSurgery('or_surgery'),
+  inpatient('inpatient'),
+  emergency('emergency');
+
+  const MedicalSubModule(this.dbValue);
+  final String dbValue;
+
+  static MedicalSubModule fromDbValue(String value) {
+    return MedicalSubModule.values.firstWhere(
+      (e) => e.dbValue == value,
+      orElse: () => throw ArgumentError('Unknown MedicalSubModule: $value'),
+    );
+  }
+}
+
+/// Canonical clinical specialty root keys across Hospital HIS.
+enum ProviderSpecialty {
+  dental('dental'),
+  ophthalmology('ophthalmology'),
+  general('general'),
+  internalMedicine('internal_medicine'),
+  cardiology('cardiology'),
+  pediatrics('pediatrics'),
+  obgyn('obgyn'),
+  orthopedics('orthopedics'),
+  generalSurgery('general_surgery'),
+  ent('ent'),
+  dermatology('dermatology'),
+  neurology('neurology'),
+  urology('urology');
+
+  const ProviderSpecialty(this.dbValue);
+  final String dbValue;
+
+  static ProviderSpecialty fromDbValue(String value) {
+    return ProviderSpecialty.values.firstWhere(
+      (e) => e.dbValue == value,
+      orElse: () => ProviderSpecialty.general,
+    );
+  }
+}

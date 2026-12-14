@@ -76,6 +76,13 @@ class SystemSettingsHubScreen extends StatelessWidget {
       route: AppRoutes.settingsLicense,
     ),
     _SettingsTile(
+      title: 'هيكل العيادات وأقسام المستشفى (HIS)',
+      subtitle: 'تحديد نمط المنشأة والتخصصات الطبية والأقسام المساندة المفعّلة',
+      icon: Icons.local_hospital_outlined,
+      color: Color(0xFF0F766E),
+      route: AppRoutes.settingsHospitalConfig,
+    ),
+    _SettingsTile(
       title: 'معالج التهيئة السريعة للعيادة',
       subtitle: 'تحديث اسم العيادة، الكراسي المبدئية، والطبيب الرئيسي',
       icon: Icons.auto_fix_high_outlined,

@@ -8,6 +8,7 @@ import 'package:sbs_erp_ui/sbs_erp_ui.dart';
 import '../../data/local/daos/booking_dao.dart';
 import '../../data/local/daos/clinic_setup_dao.dart';
 import '../../data/local/daos/clinical_dao.dart';
+import '../../data/local/daos/hospital_dao.dart';
 import '../../data/local/daos/sync_dao.dart';
 import '../../data/local/daos/treasury_dao.dart';
 import '../../data/local/database.dart';
@@ -51,6 +52,7 @@ import '../security/native_security_bridge.dart';
 import '../security/role_permission_service.dart';
 import '../services/answer_machine_reminder_service.dart';
 import '../services/backup_service.dart';
+import '../services/facility_config_controller.dart';
 import '../services/outbox_enqueuer.dart';
 import '../services/reminder_scheduler_service.dart';
 import '../services/reminder_template_engine.dart';
@@ -92,8 +94,11 @@ Future<void> initDependencies({
   // Database & DAOs
   sl.registerSingleton<AppDatabase>(db);
   sl.registerSingleton<ClinicSetupDao>(db.clinicSetupDao);
+  final facilityConfigController = FacilityConfigController(db.clinicSetupDao);
+  sl.registerSingleton<FacilityConfigController>(facilityConfigController);
   sl.registerSingleton<BookingDao>(db.bookingDao);
   sl.registerSingleton<ClinicalDao>(db.clinicalDao);
+  sl.registerSingleton<HospitalDao>(db.hospitalDao);
   sl.registerSingleton<TreasuryDao>(db.treasuryDao);
   sl.registerSingleton<SyncDao>(db.syncDao);
 
@@ -241,7 +246,11 @@ Future<void> initDependencies({
     SclinicEdgeOutboxStore(db.syncDao),
   );
   sl.registerSingleton<SclinicEdgeSyncAdapter>(
-    SclinicEdgeSyncAdapter(db: db, syncDao: db.syncDao),
+    SclinicEdgeSyncAdapter(
+      db: db,
+      syncDao: db.syncDao,
+      onSettingsSynced: () => facilityConfigController.reload(),
+    ),
   );
   sl.registerSingleton<EdgeSyncEngine>(
     EdgeSyncEngine(

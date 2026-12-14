@@ -6,7 +6,10 @@ import 'package:sbs_erp_ui/sbs_erp_ui.dart';
 import '../../core/di/injection_container.dart';
 import '../../core/security/license_models.dart';
 import '../../core/security/role_permission_service.dart';
+import '../../core/services/facility_config_controller.dart';
 import '../../core/utils/arabic_labels.dart';
+import '../../data/local/database.dart';
+import '../../domain/registry/medical_specialty_registry.dart';
 import '../blocs/auth/session_cubit.dart';
 import '../blocs/license/license_cubit.dart';
 import '../blocs/update/app_update_cubit.dart';
@@ -194,24 +197,131 @@ class AppShell extends StatelessWidget {
     final openShift = session.openShift;
     final roleName = user != null ? ArabicLabels.role(user.role) : '';
     final tokens = SbsErpTokens.of(context);
+    final facilityController = sl.isRegistered<FacilityConfigController>()
+        ? sl<FacilityConfigController>()
+        : null;
+
+    if (facilityController == null) {
+      return _buildShell(
+        context,
+        sessionCubit: sessionCubit,
+        user: user,
+        openShift: openShift,
+        license: license,
+        updateState: updateState,
+        roleName: roleName,
+        tokens: tokens,
+        facilityConfig: const FacilityConfig(),
+      );
+    }
+
+    return ValueListenableBuilder<FacilityConfig>(
+      valueListenable: facilityController,
+      builder: (context, facilityConfig, _) => _buildShell(
+        context,
+        sessionCubit: sessionCubit,
+        user: user,
+        openShift: openShift,
+        license: license,
+        updateState: updateState,
+        roleName: roleName,
+        tokens: tokens,
+        facilityConfig: facilityConfig,
+      ),
+    );
+  }
+
+  Widget _buildShell(
+    BuildContext context, {
+    required SessionCubit sessionCubit,
+    required User? user,
+    required Shift? openShift,
+    required LicenseState? license,
+    required AppUpdateState? updateState,
+    required String roleName,
+    required SbsErpTokens tokens,
+    required FacilityConfig facilityConfig,
+  }) {
+    final permService = sl.isRegistered<RolePermissionService>()
+        ? sl<RolePermissionService>()
+        : const RolePermissionService();
+    final isDentalOnly = facilityConfig.enabledSpecialties.length == 1 &&
+        facilityConfig.enabledSpecialties.contains('dental');
 
     final visibleSections = <SbsNavSection>[];
     for (final section in _sections) {
       final items = section.items
           .where((item) => _canShowItem(sessionCubit, item))
-          .map(
-            (item) => SbsNavItem(
+          .map((item) {
+            var label = item.label;
+            if (!isDentalOnly) {
+              if (item.route == AppRoutes.patients) {
+                label = 'ملفات المرضى (EMR)';
+              } else if (item.route == AppRoutes.setupChairs) {
+                label = 'الكراسي والغرف';
+              }
+            }
+            return SbsNavItem(
               id: item.route,
-              label: item.label,
+              label: label,
               icon: item.icon,
               matchPrefixes: item.route == AppRoutes.patients
                   ? const [AppRoutes.patients]
                   : const [],
-            ),
-          )
+            );
+          })
           .toList();
       if (items.isNotEmpty) {
         visibleSections.add(SbsNavSection(title: section.title, items: items));
+      }
+    }
+
+    if (user != null) {
+      final specialtyItems = <SbsNavItem>[];
+      for (final sp in MedicalSpecialtyRegistry.specialties) {
+        if (sp.key == 'dental') continue;
+        if (permService.canAccessSpecialty(
+          user,
+          sp.key,
+          facilityConfig.enabledSpecialties,
+        )) {
+          specialtyItems.add(
+            SbsNavItem(
+              id: AppRoutes.specialty(sp.key),
+              label: sp.labelAr,
+              icon: _iconForSpecialty(sp.key),
+            ),
+          );
+        }
+      }
+      if (specialtyItems.isNotEmpty) {
+        visibleSections.insert(
+          visibleSections.length > 2 ? 2 : visibleSections.length,
+          SbsNavSection(title: 'العيادات التخصصية', items: specialtyItems),
+        );
+      }
+
+      final subModuleItems = <SbsNavItem>[];
+      for (final sub in MedicalSpecialtyRegistry.subModules) {
+        if (permService.canAccessSubModule(
+          user,
+          sub.key,
+          facilityConfig.enabledSubModules,
+        )) {
+          subModuleItems.add(
+            SbsNavItem(
+              id: sub.route,
+              label: sub.labelAr,
+              icon: _iconForSubModule(sub.key),
+            ),
+          );
+        }
+      }
+      if (subModuleItems.isNotEmpty) {
+        visibleSections.insert(
+          visibleSections.length > 3 ? 3 : visibleSections.length,
+          SbsNavSection(title: 'أقسام المستشفى المساندة', items: subModuleItems),
+        );
       }
     }
 
@@ -405,7 +515,7 @@ class AppShell extends StatelessWidget {
 
     return UnifiedAppShell(
       appName: 'S-Clinic',
-      appSubtitle: 'Suezat Dental ERP',
+      appSubtitle: isDentalOnly ? 'Suezat Dental ERP' : 'Suezat Hospital HIS',
       brandAssetPath: 'assets/images/sclinic_logo.png',
       topBarTitle: clinicName,
       sections: visibleSections,
@@ -432,5 +542,33 @@ class AppShell extends StatelessWidget {
       },
       child: child,
     );
+  }
+
+  static IconData _iconForSpecialty(String key) {
+    return switch (key) {
+      'ophthalmology' => Icons.remove_red_eye_outlined,
+      'cardiology' => Icons.monitor_heart_outlined,
+      'pediatrics' => Icons.child_care_outlined,
+      'obgyn' => Icons.pregnant_woman_outlined,
+      'orthopedics' => Icons.accessibility_new_outlined,
+      'general_surgery' => Icons.medical_services_outlined,
+      'ent' => Icons.hearing_outlined,
+      'dermatology' => Icons.face_retouching_natural_outlined,
+      'neurology' => Icons.psychology_outlined,
+      'urology' => Icons.water_drop_outlined,
+      _ => Icons.local_hospital_outlined,
+    };
+  }
+
+  static IconData _iconForSubModule(String key) {
+    return switch (key) {
+      'lab' => Icons.science_outlined,
+      'radiology' => Icons.biotech_outlined,
+      'pharmacy' => Icons.local_pharmacy_outlined,
+      'or_surgery' => Icons.medical_information_outlined,
+      'inpatient' => Icons.bed_outlined,
+      'emergency' => Icons.emergency_outlined,
+      _ => Icons.local_hospital_outlined,
+    };
   }
 }
